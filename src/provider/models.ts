@@ -1,5 +1,5 @@
 import vscode from 'vscode';
-import { getConfiguredModels, getMaxOutputTokens, getModelAliases, getRoutingMetadata } from '../config';
+import { getConfiguredModels, getExposeModelAliases, getMaxOutputTokens, getModelAliases, getRoutingMetadata } from '../config';
 import {
 	DEFAULT_CONTEXT_WINDOW,
 	MAX_DERIVED_OUTPUT_TOKENS,
@@ -205,13 +205,14 @@ export interface ModelIndex {
 }
 
 /**
- * Builds the published model list plus aliases.
+ * Builds the published model list plus optional aliases.
  *
  * Agent definitions and custom agents reference models by a short id
- * (`gpt-6-luna`), while the catalog id is prefixed (`openai/gpt-6-luna`). An
- * unqualified id does not resolve and the host answers "The requested model is
- * not supported", so each configured model also gets a short alias that maps back
- * to the prefixed API id. `alltokens.modelAliases` adds explicit ones.
+ * (`gpt-6-luna`), while the catalog id is prefixed (`openai/gpt-6-luna`).
+ * Publishing the short id makes `alltokens/gpt-6-luna` resolve, but VS Code shows
+ * every entry of a third-party provider, so aliases are opt-in to avoid duplicates.
+ * `alltokens.modelAliases` entries are always published, since the user asked for
+ * them by name.
  */
 export function buildModelIndex(): ModelIndex {
 	const models = getModels();
@@ -226,8 +227,10 @@ export function buildModelIndex(): ModelIndex {
 		aliases.push({ id, model });
 	};
 
-	for (const model of models) {
-		addAlias(shortModelId(model.id), model);
+	if (getExposeModelAliases()) {
+		for (const model of models) {
+			addAlias(shortModelId(model.id), model);
+		}
 	}
 	for (const [id, targetId] of Object.entries(getModelAliases())) {
 		addAlias(id, byId.get(targetId));

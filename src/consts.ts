@@ -1,5 +1,45 @@
+import type { StoredModel } from './types';
+
 /** Vendor id used by the `languageModelChatProviders` contribution and `lm.registerLanguageModelChatProvider`. */
 export const VENDOR = 'alltokens';
+
+/**
+ * Routing models exposed when `alltokens.models` has never been configured.
+ * They pick a concrete model per request, so they also carry the objective selector.
+ */
+export const DEFAULT_ROUTING_MODELS: readonly StoredModel[] = [
+	{
+		id: 'alltokens/auto',
+		name: 'Auto Router',
+		contextWindow: 2000000,
+		toolCalling: true,
+		vision: true,
+	},
+	{
+		id: 'alltokens/auto-code',
+		name: 'Auto Code',
+		contextWindow: 2000000,
+		toolCalling: true,
+		vision: true,
+	},
+	{
+		id: 'alltokens/pareto-code',
+		name: 'Pareto Code Router',
+		contextWindow: 2000000,
+		toolCalling: true,
+		vision: false,
+	},
+	{
+		id: 'alltokens/free',
+		name: 'Free Models Router',
+		contextWindow: 200000,
+		toolCalling: true,
+		vision: true,
+	},
+];
+
+/** memento key: routing models are seeded once, so a later removal sticks. */
+export const ROUTING_SEED_STATE_KEY = 'alltokens.seededRoutingModels';
 
 /** VS Code configuration section for every setting of this extension. */
 export const CONFIG_SECTION = 'alltokens';

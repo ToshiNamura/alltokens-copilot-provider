@@ -1,5 +1,5 @@
 import vscode from 'vscode';
-import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS } from './consts';
+import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_ROUTING_MODELS } from './consts';
 import type { SubagentToolMode } from './provider/convert';
 import { normalizeMetadata, type RoutingMetadata } from './routing';
 import type { StoredModel } from './types';
@@ -52,6 +52,17 @@ export function getSubagentToolsMode(): SubagentToolMode {
 	return getConfiguration().get<unknown>('subagentTools') === 'hide' ? 'hide' : 'allow';
 }
 
+/**
+ * Whether short model aliases are published as extra picker entries.
+ *
+ * VS Code only honours `isUserSelectable: false` for its own provider, so a
+ * published alias always shows up as a duplicate. Aliases are therefore opt-in:
+ * they exist for agent definitions that reference a short id.
+ */
+export function getExposeModelAliases(): boolean {
+	return getConfiguration().get<unknown>('exposeModelAliases') === true;
+}
+
 /** Global routing metadata from `alltokens.metadata`; invalid values are dropped. */
 export function getRoutingMetadata(): RoutingMetadata {
 	return normalizeMetadata(getConfiguration().get<unknown>('metadata'));
@@ -72,13 +83,27 @@ export function getRequestHeaders(): Record<string, string> {
 	return headers;
 }
 
-/** Raw configured models; entries are validated later by `normalizeModel`. */
+/**
+ * Raw configured models; entries are validated later by `normalizeModel`.
+ *
+ * An unset `alltokens.models` yields the routing models, so a fresh install has a
+ * usable Auto entry with the objective selector. An explicit empty array stays
+ * empty: "no models" is still a valid, intentional state.
+ */
 export function getConfiguredModels(): StoredModel[] {
 	const value = getConfiguration().get<unknown>('models');
+	if (value === undefined) {
+		return DEFAULT_ROUTING_MODELS.map(model => ({ ...model }));
+	}
 	if (!Array.isArray(value)) {
 		return [];
 	}
 	return value.filter((entry): entry is StoredModel => Boolean(entry) && typeof entry === 'object');
+}
+
+/** Whether `alltokens.models` was ever written; an unset setting uses the defaults. */
+export function isModelsSettingUnset(): boolean {
+	return getConfiguration().get<unknown>('models') === undefined;
 }
 
 export async function updateConfiguredModels(models: readonly StoredModel[]): Promise<void> {

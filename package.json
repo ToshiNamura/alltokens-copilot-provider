@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -186,6 +186,11 @@
 						"type": "string"
 					},
 					"markdownDescription": "%config.modelAliases%"
+				},
+				"alltokens.exposeModelAliases": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "%config.exposeModelAliases%"
 				},
 				"alltokens.metadata": {
 					"type": "object",

@@ -4,6 +4,31 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-09
+
+### Fixed
+
+- The model picker no longer shows duplicates. Short aliases were published as
+  extra entries in 0.4.4–0.6.0; VS Code only honours `isUserSelectable: false` for
+  its own `copilot` provider, so for a third-party vendor every entry is listed
+  (`if (t.isDefault) {...} else b.push(...)` in the workbench). Aliases are now
+  opt-in through `alltokens.exposeModelAliases` and off by default.
+
+### Added
+
+- `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code` and
+  `alltokens/free` are exposed by default: an unset `alltokens.models` falls back
+  to them, and an existing configuration receives them once on activation
+  (`seedRoutingModels`, tracked in global state so a later removal sticks).
+- An explicit empty `alltokens.models` still means "no models".
+
+### Changed
+
+- The objective selector stays on routing models only. Verified against the API:
+  a concrete model ignores `metadata` (`openai/gpt-6-luna` with
+  `objective: cheapest` still answers from `openai/gpt-6-luna`), so the control
+  would have no effect there.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

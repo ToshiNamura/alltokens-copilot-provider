@@ -48,7 +48,8 @@ Module._load = function (request, parent, isMain) {
 	return originalLoad.call(this, request, parent, isMain);
 };
 
-const { migrateLegacyOutputLimit } = require(path.join(__dirname, '..', 'out', 'migrations.js'));
+const { migrateLegacyOutputLimit, seedRoutingModels } = require(path.join(__dirname, '..', 'out', 'migrations.js'));
+const config = require(path.join(__dirname, '..', 'out', 'config.js'));
 
 (async () => {
 	// The legacy fallback is removed, explicit limits are kept.
@@ -65,6 +66,41 @@ const { migrateLegacyOutputLimit } = require(path.join(__dirname, '..', 'out', '
 	settings.models = [{ id: 'anthropic/claude-sonnet-5', contextWindow: 1000000, maxOutputTokens: 32000 }];
 	assert.strictEqual(await migrateLegacyOutputLimit(), false);
 	assert.strictEqual(settings.models[0].maxOutputTokens, 32000);
+
+	// ---- routing models ----
+	// An unset setting already exposes them, so nothing is written.
+	settings.maxOutputTokens = 0;
+	delete settings.models;
+	assert.deepStrictEqual(
+		config.getConfiguredModels().map(model => model.id),
+		['alltokens/auto', 'alltokens/auto-code', 'alltokens/pareto-code', 'alltokens/free'],
+		'an unset setting falls back to the routing models',
+	);
+
+	const state = new Map();
+	const context = {
+		globalState: {
+			get: key => state.get(key),
+			update: async (key, value) => { state.set(key, value); },
+		},
+	};
+
+	// An existing configuration without routing models gets them once.
+	settings.models = [{ id: 'anthropic/claude-sonnet-5', contextWindow: 1000000 }];
+	assert.strictEqual(await seedRoutingModels(context), true);
+	assert.deepStrictEqual(
+		settings.models.map(model => model.id),
+		['anthropic/claude-sonnet-5', 'alltokens/auto', 'alltokens/auto-code', 'alltokens/pareto-code', 'alltokens/free'],
+		'routing models are appended, existing models keep their order',
+	);
+
+	// A second activation does nothing.
+	assert.strictEqual(await seedRoutingModels(context), false);
+
+	// Removing a routing model sticks: it is not resurrected.
+	settings.models = settings.models.filter(model => model.id !== 'alltokens/auto');
+	assert.strictEqual(await seedRoutingModels(context), false);
+	assert.ok(!settings.models.some(model => model.id === 'alltokens/auto'), 'removed model stays removed');
 
 	console.log('migration.cjs: OK');
 })().catch(error => {

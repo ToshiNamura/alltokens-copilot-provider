@@ -77,8 +77,9 @@ to English.
 ### AllTokens routing parameters
 
 Models such as `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code` and
-`alltokens/free` are routing models: they pick a concrete model per request. The
-[AllTokens parameter reference](https://docs.alltokens.ru/concepts/parameters/)
+`alltokens/free` are routing models: they pick a concrete model per request. They
+are exposed by default, so a fresh install already has the objective selector.
+The [AllTokens parameter reference](https://docs.alltokens.ru/concepts/parameters/)
 exposes that choice through a `metadata` object, which the extension forwards as-is:
 
 ```jsonc
@@ -97,6 +98,10 @@ exposes that choice through a `metadata` object, which the extension forwards as
   (the same mechanism DeepSeek uses for reasoning effort): **As configured**,
   **Cheapest**, **Fastest**, **Reliable**, **Balanced**. The choice applies to the
   current session only; **As configured** keeps `alltokens.metadata`.
+- The selector is published only for routing models: AllTokens accepts `metadata`
+  on a concrete model but does not route it (verified: `openai/gpt-6-luna` with
+  `objective: cheapest` still answers from `openai/gpt-6-luna`), so a control there
+  would be a placebo.
 - Invalid values (an unknown `objective`, empty lists, a non-object
   `provider_policy`) are dropped instead of being sent.
 - Unknown keys are forwarded, so new platform options work without a release.
@@ -151,11 +156,12 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | Setting | Default | Description |
 |---|---|---|
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | OpenAI-compatible API base URL. |
-| `alltokens.models` | `[]` | Configured models; managed by the add/remove commands. |
+| `alltokens.models` | routing models | Configured models. Unset shows `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code`, `alltokens/free`; an explicit empty array shows nothing. Managed by the add/remove commands. |
 | `alltokens.requestTimeoutMs` | `180000` | Inactivity timeout: aborts only when the model sends nothing for this long. Long streams are not cut. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
 | `alltokens.subagentTools` | `allow` | `allow` forwards `task` and `search_code_subagent`, so delegation works. `hide` drops them when an agent definition keeps asking for a model id that does not exist. |
 | `alltokens.modelAliases` | `{}` | Extra model ids to publish, mapped to a configured id, for example `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
+| `alltokens.exposeModelAliases` | `false` | Also publish a short id for every model so agent definitions like `gpt-6-luna` resolve. Off by default: VS Code lists every entry of a third-party provider, so aliases would duplicate models in the picker. |
 | `alltokens.metadata` | `{}` | AllTokens routing metadata sent with every request: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |

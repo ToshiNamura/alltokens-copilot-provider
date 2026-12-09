@@ -93,9 +93,19 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(commands.has('alltokens.removeModel'), 'removeModel command registered');
 	assert.ok(commands.has('alltokens.openGuide'), 'openGuide command registered');
 
-	// No models configured -> nothing in the picker.
+	// An unset setting yields the routing models, so a fresh install is usable.
 	let infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
-	assert.deepStrictEqual(infos, [], 'default model list must be empty');
+	assert.deepStrictEqual(
+		infos.map(info => info.id),
+		['alltokens/auto', 'alltokens/auto-code', 'alltokens/pareto-code', 'alltokens/free'],
+		'routing models are published by default',
+	);
+	assert.ok(infos[0].configurationSchema, 'the default Auto entry carries the objective selector');
+
+	// An explicit empty list stays empty.
+	settings.models = [];
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	assert.deepStrictEqual(infos, [], 'an explicitly empty list must stay empty');
 
 	// Adding a model to the list deduplicates by id.
 	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
@@ -149,15 +159,18 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	// Configured models are published, limits are derived.
 	settings.models = [model];
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
-	const primary = infos.find(info => info.id === 'meta/muse-ember-1.1:free');
-	const alias = infos.find(info => info.id === 'muse-ember-1.1:free');
-	assert.ok(primary, 'the configured model is published');
+	assert.deepStrictEqual(infos.map(info => info.id), ['meta/muse-ember-1.1:free'],
+		'no alias entry by default: VS Code lists every entry of a third-party provider');
+	const primary = infos[0];
 	assert.strictEqual(primary.maxInputTokens, 992000);
 	assert.strictEqual(primary.maxOutputTokens, 8000);
 	assert.strictEqual(primary.isUserSelectable, true);
 
-	// Agent definitions use the short id; it must resolve to the prefixed API id.
-	assert.ok(alias, 'a short alias is published for agent definitions');
+	// Short ids are opt-in; agent definitions need them, the picker does not.
+	settings.exposeModelAliases = true;
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	const alias = infos.find(info => info.id === 'muse-ember-1.1:free');
+	assert.ok(alias, 'exposeModelAliases publishes the short id');
 	assert.strictEqual(alias.isUserSelectable, false, 'aliases are not meant for manual picking');
 	assert.strictEqual(alias.maxInputTokens, primary.maxInputTokens);
 	assert.strictEqual(models.shortModelId('openai/gpt-6-luna'), 'gpt-6-luna');
@@ -183,6 +196,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		token,
 	);
 	assert.strictEqual(chatBody.model, 'meta/muse-ember-1.1:free', 'the API must receive the prefixed id');
+	settings.exposeModelAliases = false;
 
 	// Explicit aliases from the setting are published too.
 	settings.modelAliases = { 'claude-short': 'meta/muse-ember-1.1:free' };
@@ -287,8 +301,8 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(items[0].description.includes('1.0M ctx'));
 	assert.ok(items[0].description.includes('tools'));
 
-	// Removing every configured model empties the picker and its aliases.
-	settings.models = models.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free', 'alltokens/auto']);
+	// Removing every configured model empties the picker; no defaults come back.
+	settings.models = [];
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos, []);
 

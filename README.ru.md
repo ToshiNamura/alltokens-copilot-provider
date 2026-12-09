@@ -75,7 +75,8 @@ Tool calling передаётся как есть, поэтому работае
 ### Параметры маршрутизации AllTokens
 
 Модели `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code` и
-`alltokens/free` — routing-модели: они выбирают конкретную модель под запрос.
+`alltokens/free` — routing-модели: они выбирают конкретную модель под запрос. Они
+доступны по умолчанию, поэтому переключатель objective виден сразу после установки.
 [Справочник параметров AllTokens](https://docs.alltokens.ru/concepts/parameters/)
 управляет этим выбором через объект `metadata`, который расширение передаёт как есть:
 
@@ -96,6 +97,10 @@ Tool calling передаётся как есть, поэтому работае
   настройках**, **Дешевле**, **Быстрее**, **Надёжнее**, **Баланс**. Выбор действует
   только в текущей сессии; «Как в настройках» оставляет значение из
   `alltokens.metadata`.
+- Переключатель публикуется только у routing-моделей: AllTokens принимает
+  `metadata` у конкретной модели, но не маршрутизирует её (проверено:
+  `openai/gpt-6-luna` с `objective: cheapest` всё равно отвечает из
+  `openai/gpt-6-luna`), поэтому такой контрол был бы бутафорией.
 - Некорректные значения (неизвестный `objective`, пустые списки, `provider_policy`
   не объект) отбрасываются, а не отправляются.
 - Неизвестные ключи передаются, поэтому новые параметры платформы работают без
@@ -151,11 +156,12 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | Настройка | По умолчанию | Описание |
 |---|---|---|
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | Базовый URL OpenAI-совместимого API. |
-| `alltokens.models` | `[]` | Настроенные модели; управляются командами. |
+| `alltokens.models` | routing-модели | Настроенные модели. Если настройка не задана — `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code`, `alltokens/free`; явный пустой массив — ничего. Управляется командами. |
 | `alltokens.requestTimeoutMs` | `180000` | Таймаут бездействия: прерывает запрос, только если модель молчит дольше. Длинные стримы не обрезаются. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` для всех моделей. `0` — лимит не передаётся, объём ответа определяет модель. |
 | `alltokens.subagentTools` | `allow` | `allow` передаёт `task` и `search_code_subagent`, делегирование работает. `hide` убирает их, если определение агента просит несуществующий id модели. |
 | `alltokens.modelAliases` | `{}` | Дополнительные id моделей для публикации, сопоставленные с настроенным id, например `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
+| `alltokens.exposeModelAliases` | `false` | Публиковать короткий id для каждой модели, чтобы определения агентов вида `gpt-6-luna` резолвились. Выключено по умолчанию: VS Code показывает все записи стороннего провайдера, и алиасы дублировали бы модели в списке. |
 | `alltokens.metadata` | `{}` | Метаданные маршрутизации AllTokens для каждого запроса: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. |
 | `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
