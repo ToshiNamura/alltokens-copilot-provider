@@ -11,9 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The routing selector is published under the `reasoningEffort` key. The Copilot
   harness only renders configuration knobs it knows (`reasoningEffort`, context
   size) and ignores arbitrary property names, so `objective` appeared in the local
-  agent host but not in the Copilot environment. Values stay `cheapest` /
-  `fastest` / `reliable` / `balanced` and are mapped back to
-  `metadata.objective` when the request is sent.
+  agent host but not in the Copilot environment. The selected level is mapped back
+  to a `metadata.objective` value when the request is sent.
 - The model tooltip is a plain Markdown string again; a `MarkdownString` object is
   not what the host types allow and could abort the model card.
 
