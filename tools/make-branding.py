@@ -24,7 +24,6 @@ MUTED = (148, 163, 184)
 SEGOE = "C:/Windows/Fonts/segoeui.ttf"
 SEGOE_SEMIBOLD = "C:/Windows/Fonts/seguisb.ttf"
 SEGOE_BOLD = "C:/Windows/Fonts/segoeuib.ttf"
-CONSOLA = "C:/Windows/Fonts/consola.ttf"
 
 # AllTokens logo mark: three SVG paths, viewBox 0 0 62 54.
 MARK_PATHS = [
@@ -128,44 +127,18 @@ def glow(canvas, box, color, blur):
 
 
 def icon(size=1024):
-    canvas = vertical_gradient((size, size), NAVY_TOP, NAVY_BOTTOM).convert("RGBA")
-    canvas = glow(
-        canvas,
-        [size * 0.12, size * 0.18, size * 0.88, size * 0.82],
-        BLUE + (70,),
-        size * 0.12,
+    """Transparent mark only: no tile, no background."""
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    mark_width = int(size * 0.9)
+    mark_height = mark_width * 54 / 62
+    mask = mark_mask(
+        size,
+        ((size - mark_width) / 2, (size - mark_height) / 2, mark_width, mark_height),
     )
-
-    rounded = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(rounded).rounded_rectangle(
-        [0, 0, size - 1, size - 1], radius=int(size * 0.22), fill=255
-    )
-    canvas.putalpha(rounded)
-
-    mark_size = int(size * 0.66)
-    mark = mark_mask(size, ((size - mark_size) / 2, (size - mark_size * 54 / 62) / 2, mark_size, mark_size * 54 / 62))
-
-    # Blue gradient mark: lighter at the top, brand blue at the bottom.
     gradient = vertical_gradient((size, size), BLUE_LIGHT, BLUE).convert("RGBA")
-    gradient.putalpha(mark)
+    gradient.putalpha(mask)
     canvas = Image.alpha_composite(canvas, gradient)
     return canvas
-
-
-def rounded_pill(draw, xy, text, text_font, fill, text_fill, padding=(22, 12)):
-    left, top, right, bottom = draw.textbbox((0, 0), text, font=text_font)
-    width = (right - left) + padding[0] * 2
-    height = (bottom - top) + padding[1] * 2
-    draw.rounded_rectangle(
-        [xy[0], xy[1], xy[0] + width, xy[1] + height], radius=height // 2, fill=fill
-    )
-    draw.text(
-        (xy[0] + padding[0] - left, xy[1] + padding[1] - top),
-        text,
-        font=text_font,
-        fill=text_fill,
-    )
-    return width
 
 
 def banner(size=(1600, 500)):
@@ -186,8 +159,6 @@ def banner(size=(1600, 500)):
     title_font = font(SEGOE_BOLD, int(74 * scale))
     product_font = font(SEGOE_SEMIBOLD, int(40 * scale))
     subtitle_font = font(SEGOE, int(30 * scale))
-    pill_font = font(SEGOE_SEMIBOLD, int(20 * scale))
-    mono_font = font(CONSOLA, int(20 * scale))
 
     title = "AllTokens"
     draw.text((text_x, int(118 * scale)), title, font=title_font, fill=TEXT)
@@ -206,27 +177,19 @@ def banner(size=(1600, 500)):
         fill=MUTED,
     )
 
-    pills = [
-        ("Add models from the catalog", BLUE + (46,), (147, 197, 253)),
-        ("Streaming", CYAN + (34,), (165, 243, 252)),
-        ("Tool calling", BLUE + (46,), (147, 197, 253)),
-        ("Agent mode", CYAN + (34,), (165, 243, 252)),
-    ]
-    pills_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    pills_draw = ImageDraw.Draw(pills_layer)
-    x = text_x
-    y = int(292 * scale)
-    for label, fill, text_fill in pills:
-        pill_width = rounded_pill(pills_draw, (x, y), label, pill_font, fill, text_fill)
-        x += pill_width + int(14 * scale)
-    canvas = Image.alpha_composite(canvas, pills_layer)
-    draw = ImageDraw.Draw(canvas)
-
+    meta_y = int(298 * scale)
+    models_font = font(SEGOE_SEMIBOLD, int(26 * scale))
+    meta_font = font(SEGOE, int(24 * scale))
+    models_text = "470+ models"
+    draw.text((text_x, meta_y), models_text, font=models_font, fill=(124, 196, 255))
+    models_box = draw.textbbox((text_x, meta_y), models_text, font=models_font)
+    dot_x = models_box[2] + int(16 * scale)
+    draw.text((dot_x, meta_y), "·", font=meta_font, fill=(71, 85, 105))
     draw.text(
-        (text_x, int(362 * scale)),
-        "meta/muse-ember-1.1:free   ·   qwen/qwen4-max   ·   and 470+ more",
-        font=mono_font,
-        fill=(100, 116, 139),
+        (dot_x + int(18 * scale), meta_y),
+        "Unofficial VS Code Extension",
+        font=meta_font,
+        fill=MUTED,
     )
 
     draw.text(

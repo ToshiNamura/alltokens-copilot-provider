@@ -1,8 +1,8 @@
 {
 	"name": "alltokens-copilot-provider",
-	"displayName": "AllTokens Copilot Provider",
-	"description": "OpenAI-compatible language model provider for AllTokens: add models from the catalog and use them in Copilot Chat.",
-	"version": "0.3.1",
+	"displayName": "%displayName%",
+	"description": "%description%",
+	"version": "0.3.2",
 	"publisher": "local",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -37,7 +37,7 @@
 	],
 	"main": "./out/extension.js",
 	"scripts": {
-		"test": "node test/models.cjs && node test/commands.cjs"
+		"test": "node test/models.cjs && node test/commands.cjs && node test/localize.cjs"
 	},
 	"capabilities": {
 		"agentsWindow": {
@@ -54,13 +54,13 @@
 		"walkthroughs": [
 			{
 				"id": "alltokens.gettingStarted",
-				"title": "Get started with AllTokens",
-				"description": "Set your API key, add a model from the AllTokens catalog, and use it in Copilot Chat.",
+				"title": "%walkthrough.title%",
+				"description": "%walkthrough.description%",
 				"steps": [
 					{
 						"id": "apiKey",
-						"title": "Set your AllTokens API key",
-						"description": "The key is read from `ALLTOKENS_API_KEY`, or you can store it in SecretStorage.\n[Set API Key](command:alltokens.setApiKey)",
+						"title": "%walkthrough.apiKey.title%",
+						"description": "%walkthrough.apiKey.description%",
 						"media": {
 							"markdown": "resources/walkthrough/api-key.md"
 						},
@@ -70,8 +70,8 @@
 					},
 					{
 						"id": "addModel",
-						"title": "Add a model from the catalog",
-						"description": "Search the live AllTokens catalog by model id, name, or capability.\n[Add Model](command:alltokens.addModel)",
+						"title": "%walkthrough.addModel.title%",
+						"description": "%walkthrough.addModel.description%",
 						"media": {
 							"markdown": "resources/walkthrough/add-model.md"
 						},
@@ -81,8 +81,8 @@
 					},
 					{
 						"id": "useModel",
-						"title": "Chat with the model",
-						"description": "Open the model picker in the Chat view and choose your model under **AllTokens**.",
+						"title": "%walkthrough.useModel.title%",
+						"description": "%walkthrough.useModel.description%",
 						"media": {
 							"markdown": "resources/walkthrough/use-model.md"
 						}
@@ -93,64 +93,64 @@
 		"commands": [
 			{
 				"command": "alltokens.addModel",
-				"title": "AllTokens: Add Model",
+				"title": "%command.addModel%",
 				"icon": "$(add)"
 			},
 			{
 				"command": "alltokens.removeModel",
-				"title": "AllTokens: Remove Model",
+				"title": "%command.removeModel%",
 				"icon": "$(trash)"
 			},
 			{
 				"command": "alltokens.setApiKey",
-				"title": "AllTokens: Set API Key",
+				"title": "%command.setApiKey%",
 				"icon": "$(key)"
 			},
 			{
 				"command": "alltokens.clearApiKey",
-				"title": "AllTokens: Clear API Key"
+				"title": "%command.clearApiKey%"
 			},
 			{
 				"command": "alltokens.refreshModels",
-				"title": "AllTokens: Refresh Models"
+				"title": "%command.refreshModels%"
 			},
 			{
 				"command": "alltokens.testConnection",
-				"title": "AllTokens: Test Connection"
+				"title": "%command.testConnection%"
 			},
 			{
 				"command": "alltokens.showLogs",
-				"title": "AllTokens: Show Logs"
+				"title": "%command.showLogs%"
 			},
 			{
 				"command": "alltokens.openGuide",
-				"title": "AllTokens: Open Guide",
+				"title": "%command.openGuide%",
 				"icon": "$(book)"
 			}
 		],
 		"configuration": {
-			"title": "AllTokens",
+			"title": "%config.title%",
 			"properties": {
 				"alltokens.baseUrl": {
 					"type": "string",
 					"default": "https://api.alltokens.ru/api/v1",
-					"markdownDescription": "Base URL of the OpenAI-compatible AllTokens API. Requests go to `${baseUrl}/chat/completions`."
+					"markdownDescription": "%config.baseUrl%"
 				},
 				"alltokens.apiKey": {
 					"type": "string",
 					"default": "",
-					"markdownDescription": "Fallback API key, used only when `ALLTOKENS_API_KEY` is not set in the environment and no key is stored via **AllTokens: Set API Key**. Prefer the command or the environment variable."
+					"markdownDescription": "%config.apiKey%"
 				},
 				"alltokens.requestTimeoutMs": {
 					"type": "number",
 					"default": 180000,
 					"minimum": 1000,
-					"markdownDescription": "Timeout for a single chat completion request, in milliseconds."
+					"markdownDescription": "%config.requestTimeoutMs%"
 				},
 				"alltokens.models": {
 					"type": "array",
 					"default": [],
-					"markdownDescription": "Models exposed to the model picker. Empty by default: add them with **AllTokens: Add Model**.",
+					"markdownDescription": "%config.models%",
 					"items": {
 						"type": "object",
 						"required": [
@@ -160,31 +160,34 @@
 						"properties": {
 							"id": {
 								"type": "string",
-								"description": "Model id sent to the API, for example meta/muse-ember-1.1:free."
+								"description": "%config.models.id%"
 							},
 							"name": {
 								"type": "string",
-								"description": "Display name in the model picker."
+								"description": "%config.models.name%"
 							},
 							"maxInputTokens": {
 								"type": "number",
-								"description": "Maximum input tokens. Defaults to contextWindow - maxOutputTokens."
+								"description": "%config.models.maxInputTokens%"
 							},
 							"maxOutputTokens": {
 								"type": "number",
-								"default": 32000
+								"default": 32000,
+								"description": "%config.models.maxOutputTokens%"
 							},
 							"contextWindow": {
 								"type": "number",
-								"description": "Full context window, used when maxInputTokens is omitted."
+								"description": "%config.models.contextWindow%"
 							},
 							"toolCalling": {
 								"type": "boolean",
-								"default": true
+								"default": true,
+								"description": "%config.models.toolCalling%"
 							},
 							"vision": {
 								"type": "boolean",
-								"default": false
+								"default": false,
+								"description": "%config.models.vision%"
 							}
 						}
 					}
@@ -193,4 +196,3 @@
 		}
 	}
 }
-

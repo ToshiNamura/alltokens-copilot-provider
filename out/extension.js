@@ -26,6 +26,86 @@ const USAGE_MIME = 'usage';
 const DEFAULT_MAX_OUTPUT = 32000;
 const CATALOG_TIMEOUT_MS = 30000;
 
+const MESSAGES = {
+	en: {
+		keyMissing: 'AllTokens API key is not configured. Run "AllTokens: Set API Key" or set ALLTOKENS_API_KEY.',
+		keyRequiredDetail: 'API key required',
+		keyWarning: 'API key is not configured. Run "AllTokens: Set API Key" or set ALLTOKENS_API_KEY.',
+		keyPromptTitle: 'AllTokens: Set API Key',
+		keyPrompt: 'Paste the AllTokens API key. It is stored in VS Code SecretStorage.',
+		keyPromptEmpty: 'API key must not be empty',
+		keySaved: 'AllTokens: API key saved.',
+		keyRemoved: 'AllTokens: API key removed from SecretStorage. Environment variable, if set, is still used.',
+		addTitle: 'AllTokens: Add Model',
+		addPlaceholder: 'Search models by id, name, or capability (tools, vision)',
+		addNoKey: 'AllTokens: API key is not configured. Run "AllTokens: Set API Key" first.',
+		catalogFailed: 'AllTokens: cannot load the model catalog — {0}',
+		catalogEmpty: 'AllTokens: the catalog returned no models.',
+		modelAlready: 'AllTokens: model {0} is already configured.',
+		modelAdded: 'AllTokens: model {0} added.',
+		removeTitle: 'AllTokens: Remove Model',
+		removePlaceholder: 'Select one or more models to remove',
+		noModels: 'AllTokens: no models are configured. Add one with "AllTokens: Add Model".',
+		removedCount: 'AllTokens: removed {0} model(s).',
+		refreshDone: 'AllTokens: model list refreshed.',
+		testNoKey: 'AllTokens: API key is not configured.',
+		testHttp: 'AllTokens: HTTP {0} — {1}',
+		testOk: 'AllTokens: OK, {0} models available via {1}.',
+		testFailed: 'AllTokens: connection failed — {0}',
+		ctx: 'ctx',
+		tools: 'tools',
+		noTools: 'no tools',
+		vision: 'vision',
+		text: 'text',
+	},
+	ru: {
+		keyMissing: 'API-ключ AllTokens не настроен. Выполните «AllTokens: Задать API-ключ» или задайте ALLTOKENS_API_KEY.',
+		keyRequiredDetail: 'Нужен API-ключ',
+		keyWarning: 'API-ключ не настроен. Выполните «AllTokens: Задать API-ключ» или задайте ALLTOKENS_API_KEY.',
+		keyPromptTitle: 'AllTokens: Задать API-ключ',
+		keyPrompt: 'Вставьте API-ключ AllTokens. Он будет сохранён в SecretStorage VS Code.',
+		keyPromptEmpty: 'API-ключ не может быть пустым',
+		keySaved: 'AllTokens: API-ключ сохранён.',
+		keyRemoved: 'AllTokens: API-ключ удалён из SecretStorage. Переменная окружения, если задана, продолжит использоваться.',
+		addTitle: 'AllTokens: Добавить модель',
+		addPlaceholder: 'Поиск модели по id, названию или возможностям (tools, vision)',
+		addNoKey: 'AllTokens: API-ключ не настроен. Сначала выполните «AllTokens: Задать API-ключ».',
+		catalogFailed: 'AllTokens: не удалось загрузить каталог моделей — {0}',
+		catalogEmpty: 'AllTokens: каталог не вернул ни одной модели.',
+		modelAlready: 'AllTokens: модель {0} уже добавлена.',
+		modelAdded: 'AllTokens: модель {0} добавлена.',
+		removeTitle: 'AllTokens: Удалить модель',
+		removePlaceholder: 'Выберите одну или несколько моделей для удаления',
+		noModels: 'AllTokens: модели не настроены. Добавьте их командой «AllTokens: Добавить модель».',
+		removedCount: 'AllTokens: удалено моделей: {0}.',
+		refreshDone: 'AllTokens: список моделей обновлён.',
+		testNoKey: 'AllTokens: API-ключ не настроен.',
+		testHttp: 'AllTokens: HTTP {0} — {1}',
+		testOk: 'AllTokens: OK, доступно моделей: {0} ({1}).',
+		testFailed: 'AllTokens: не удалось подключиться — {0}',
+		ctx: 'контекст',
+		tools: 'инструменты',
+		noTools: 'без инструментов',
+		vision: 'изображения',
+		text: 'текст',
+	},
+};
+
+function currentLocale() {
+	const language = vscode.env && typeof vscode.env.language === 'string'
+		? vscode.env.language.toLowerCase()
+		: 'en';
+	return language.startsWith('ru') ? 'ru' : 'en';
+}
+
+function t(key, ...args) {
+	const table = MESSAGES[currentLocale()] || MESSAGES.en;
+	const template = table[key] !== undefined ? table[key] : (MESSAGES.en[key] !== undefined ? MESSAGES.en[key] : key);
+	return String(template).replace(/\{(\d+)\}/g, (match, index) => (
+		args[Number(index)] !== undefined ? String(args[Number(index)]) : match
+	));
+}
+
 let output;
 
 function log(message) {
@@ -223,13 +303,13 @@ async function fetchCatalog(baseUrl, apiKey) {
 // ---------------------------------------------------------------------------
 
 function toChatInfo(model, hasKey) {
-	const warning = hasKey ? undefined : 'API key is not configured. Run "AllTokens: Set API Key" or set ALLTOKENS_API_KEY.';
+	const warning = hasKey ? undefined : t('keyWarning');
 	return {
 		id: model.id,
 		name: model.name,
 		family: 'alltokens',
 		version: '1.0.0',
-		detail: warning ? 'API key required' : 'AllTokens',
+		detail: warning ? t('keyRequiredDetail') : 'AllTokens',
 		tooltip: warning || `AllTokens · ${model.id}`,
 		statusIcon: warning ? new vscode.ThemeIcon('warning') : undefined,
 		maxInputTokens: model.maxInputTokens,
@@ -645,7 +725,7 @@ class AllTokensProvider {
 	async provideLanguageModelChatResponse(modelInfo, messages, options, progress, token) {
 		const apiKey = await resolveApiKey(this.context);
 		if (!apiKey) {
-			throw new Error('AllTokens API key is not configured. Run "AllTokens: Set API Key" or set ALLTOKENS_API_KEY.');
+			throw new Error(t('keyMissing'));
 		}
 		const model = getModels().find(item => item.id === modelInfo.id)
 			|| normalizeModel({
@@ -687,24 +767,24 @@ class AllTokensProvider {
 
 async function setApiKey(context, provider) {
 	const value = await vscode.window.showInputBox({
-		title: 'AllTokens: Set API Key',
-		prompt: 'Paste the AllTokens API key. It is stored in VS Code SecretStorage.',
+		title: t('keyPromptTitle'),
+		prompt: t('keyPrompt'),
 		password: true,
 		ignoreFocusOut: true,
-		validateInput: v => (v && v.trim() ? undefined : 'API key must not be empty'),
+		validateInput: v => (v && v.trim() ? undefined : t('keyPromptEmpty')),
 	});
 	if (!value) {
 		return;
 	}
 	await context.secrets.store(SECRET_KEY, value.trim());
 	provider.refresh();
-	vscode.window.showInformationMessage('AllTokens: API key saved.');
+	vscode.window.showInformationMessage(t('keySaved'));
 }
 
 async function clearApiKey(context, provider) {
 	await context.secrets.delete(SECRET_KEY);
 	provider.refresh();
-	vscode.window.showInformationMessage('AllTokens: API key removed from SecretStorage. Environment variable, if set, is still used.');
+	vscode.window.showInformationMessage(t('keyRemoved'));
 }
 
 function addModelToList(list, model) {
@@ -729,9 +809,9 @@ function catalogQuickPickItems(catalog) {
 		.map(entry => ({
 			label: entry.id,
 			description: [
-				`${formatTokens(entry.contextWindow)} ctx`,
-				entry.toolCalling ? 'tools' : 'no tools',
-				entry.vision ? 'vision' : 'text',
+				`${formatTokens(entry.contextWindow)} ${t('ctx')}`,
+				entry.toolCalling ? t('tools') : t('noTools'),
+				entry.vision ? t('vision') : t('text'),
 			].join(' · '),
 			detail: entry.name,
 			entry,
@@ -751,7 +831,7 @@ function formatTokens(value) {
 async function addModel(context, provider) {
 	const apiKey = await resolveApiKey(context, true);
 	if (!apiKey) {
-		vscode.window.showErrorMessage('AllTokens: API key is not configured. Run "AllTokens: Set API Key" first.');
+		vscode.window.showErrorMessage(t('addNoKey'));
 		return;
 	}
 	const baseUrl = getBaseUrl();
@@ -761,18 +841,18 @@ async function addModel(context, provider) {
 		catalog = await fetchCatalog(baseUrl, apiKey);
 	} catch (error) {
 		log(`Catalog request failed: ${error && error.message}`);
-		vscode.window.showErrorMessage(`AllTokens: cannot load the model catalog — ${error && error.message}`);
+		vscode.window.showErrorMessage(t('catalogFailed', error && error.message));
 		return;
 	}
 
 	if (catalog.length === 0) {
-		vscode.window.showWarningMessage('AllTokens: the catalog returned no models.');
+		vscode.window.showWarningMessage(t('catalogEmpty'));
 		return;
 	}
 
 	const picked = await vscode.window.showQuickPick(catalogQuickPickItems(catalog), {
-		title: 'AllTokens: Add Model',
-		placeHolder: 'Search models by id, name, or capability (tools, vision)',
+		title: t('addTitle'),
+		placeHolder: t('addPlaceholder'),
 		matchOnDescription: true,
 		matchOnDetail: true,
 	});
@@ -783,7 +863,7 @@ async function addModel(context, provider) {
 	const entry = picked.entry;
 	const current = getConfiguredModels();
 	if (current.some(item => item && item.id === entry.id)) {
-		vscode.window.showInformationMessage(`AllTokens: model ${entry.id} is already configured.`);
+		vscode.window.showInformationMessage(t('modelAlready', entry.id));
 		return;
 	}
 	const stored = {
@@ -796,20 +876,20 @@ async function addModel(context, provider) {
 	};
 	await updateConfiguredModels(addModelToList(current, stored));
 	provider.refresh();
-	vscode.window.showInformationMessage(`AllTokens: model ${entry.id} added.`);
+	vscode.window.showInformationMessage(t('modelAdded', entry.id));
 }
 
 async function removeModel(provider) {
 	const models = getConfiguredModels().filter(item => item && typeof item.id === 'string');
 	if (models.length === 0) {
-		vscode.window.showInformationMessage('AllTokens: no models are configured. Add one with "AllTokens: Add Model".');
+		vscode.window.showInformationMessage(t('noModels'));
 		return;
 	}
 	const picks = await vscode.window.showQuickPick(
 		models.map(model => ({ label: model.id, description: model.name || '' })),
 		{
-			title: 'AllTokens: Remove Model',
-			placeHolder: 'Select one or more models to remove',
+			title: t('removeTitle'),
+			placeHolder: t('removePlaceholder'),
 			canPickMany: true,
 		},
 	);
@@ -819,13 +899,13 @@ async function removeModel(provider) {
 	const remaining = removeModelsFromList(models, picks.map(pick => pick.label));
 	await updateConfiguredModels(remaining);
 	provider.refresh();
-	vscode.window.showInformationMessage(`AllTokens: removed ${picks.length} model(s).`);
+	vscode.window.showInformationMessage(t('removedCount', picks.length));
 }
 
 async function testConnection(context) {
 	const apiKey = await resolveApiKey(context, true);
 	if (!apiKey) {
-		vscode.window.showErrorMessage('AllTokens: API key is not configured.');
+		vscode.window.showErrorMessage(t('testNoKey'));
 		return;
 	}
 	const baseUrl = getBaseUrl();
@@ -835,15 +915,15 @@ async function testConnection(context) {
 		const text = await response.text();
 		if (!response.ok) {
 			log(`HTTP ${response.status}: ${text.slice(0, 500)}`);
-			vscode.window.showErrorMessage(`AllTokens: HTTP ${response.status} — ${text.slice(0, 200)}`);
+			vscode.window.showErrorMessage(t('testHttp', response.status, text.slice(0, 200)));
 			return;
 		}
 		const payload = JSON.parse(text);
 		const count = Array.isArray(payload.data) ? payload.data.length : 0;
-		vscode.window.showInformationMessage(`AllTokens: OK, ${count} models available via ${baseUrl}.`);
+		vscode.window.showInformationMessage(t('testOk', count, baseUrl));
 	} catch (error) {
 		log(`Connection test failed: ${error && error.message}`);
-		vscode.window.showErrorMessage(`AllTokens: connection failed — ${error && error.message}`);
+		vscode.window.showErrorMessage(t('testFailed', error && error.message));
 	}
 }
 
@@ -872,7 +952,7 @@ function activate(context) {
 		vscode.commands.registerCommand('alltokens.removeModel', () => removeModel(provider)),
 		vscode.commands.registerCommand('alltokens.refreshModels', () => {
 			provider.refresh();
-			vscode.window.showInformationMessage('AllTokens: model list refreshed.');
+			vscode.window.showInformationMessage(t('refreshDone'));
 		}),
 		vscode.commands.registerCommand('alltokens.testConnection', () => testConnection(context)),
 		vscode.commands.registerCommand('alltokens.showLogs', () => getOutput().show()),

@@ -24,6 +24,9 @@ $entries = [ordered]@{
 Get-ChildItem (Join-Path $root 'resources/walkthrough') -File -Filter *.md | ForEach-Object {
 	$entries["extension/resources/walkthrough/$($_.Name)"] = $_.FullName
 }
+Get-ChildItem $root -File -Filter 'package.nls*.json' | ForEach-Object {
+	$entries["extension/$($_.Name)"] = $_.FullName
+}
 
 $zip = [System.IO.Compression.ZipFile]::Open($out, 'Create')
 try {
