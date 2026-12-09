@@ -13,6 +13,7 @@
 	"config.baseUrl": "Base URL of the OpenAI-compatible AllTokens API. Requests go to `${baseUrl}/chat/completions`.",
 	"config.apiKey": "Fallback API key, used only when `ALLTOKENS_API_KEY` is not set in the environment and no key is stored via **AllTokens: Set API Key**. Prefer the command or the environment variable.",
 	"config.requestTimeoutMs": "Timeout for a single chat completion request, in milliseconds.",
+	"config.requestHeaders": "Extra HTTP headers sent with every AllTokens request, both chat completions and the model catalog. Useful for proxies and custom routing.",
 	"config.models": "Models exposed to the model picker. Empty by default: add them with **AllTokens: Add Model**.",
 	"config.models.id": "Model id sent to the API, for example meta/muse-ember-1.1:free.",
 	"config.models.name": "Display name in the model picker.",

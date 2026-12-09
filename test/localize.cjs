@@ -59,7 +59,7 @@ const vscodeStub = {
 	Disposable,
 	ConfigurationTarget: { Global: 1 },
 	window: {
-		createOutputChannel: () => ({ appendLine: () => { }, show() { }, dispose() { } }),
+		createOutputChannel: () => ({ info: () => { }, warn: () => { }, error: () => { }, debug: () => { }, appendLine: () => { }, show() { }, dispose() { } }),
 		showInputBox: async () => 'test-key',
 		showQuickPick: async items => items.find(item => item.label && item.label.includes('qwen')) || items[0],
 		showInformationMessage: message => { messages.push(message); },

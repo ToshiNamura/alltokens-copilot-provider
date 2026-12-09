@@ -6,7 +6,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/VS%20Code-%5E1.104-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code" />
-  <img src="https://img.shields.io/badge/version-0.3.3-0070F3?style=for-the-badge" alt="Версия" />
+  <img src="https://img.shields.io/badge/version-0.4.0-0070F3?style=for-the-badge" alt="Версия" />
   <img src="https://img.shields.io/badge/license-MIT-0070F3?style=for-the-badge" alt="Лицензия" />
 </p>
 
@@ -74,12 +74,14 @@ Tool calling передаётся как есть, поэтому работае
 ## Установка
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1
-code --install-extension dist/alltokens-copilot-provider-0.3.3.vsix --force
+npm ci
+npm run package
+code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 ```
 
-Затем перезагрузите окно (`Developer: Reload Window`). Расширение устанавливается
-локально и не подписано, поэтому VS Code может попросить подтвердить издателя.
+Для сборки нужен Node.js 22 или новее. Затем перезагрузите окно
+(`Developer: Reload Window`). Расширение устанавливается локально и не подписано,
+поэтому VS Code может попросить подтвердить издателя.
 
 ## Быстрый старт
 
@@ -109,6 +111,7 @@ code --install-extension dist/alltokens-copilot-provider-0.3.3.vsix --force
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | Базовый URL OpenAI-совместимого API. |
 | `alltokens.models` | `[]` | Настроенные модели; управляются командами. |
 | `alltokens.requestTimeoutMs` | `180000` | Таймаут одного запроса. |
+| `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
 
 ## Если что-то не работает
@@ -124,14 +127,57 @@ code --install-extension dist/alltokens-copilot-provider-0.3.3.vsix --force
 ## Разработка
 
 ```powershell
-node test/models.cjs          # пустой список по умолчанию, маппинг каталога
-node test/commands.cjs        # команды Add/Remove с подставным каталогом
-node test/key-resolution.cjs  # порядок источников ключа
-node test/localize.cjs        # покрытие nls и выбор языка
+npm ci                        # TypeScript, @types/vscode и vsce
+npm run compile               # tsc -> out/
+npm run watch                 # пересборка при изменении
+npm test                      # сборка + headless-тесты
+npm run package               # сборка + vsce -> dist/*.vsix
 node test/run.cjs             # живой API: карточки, стриминг, tool calling, 402
-powershell -File build.ps1    # пересобрать dist/*.vsix
 python tools/make-branding.py # перегенерировать иконку и баннер
 ```
+
+`npm test` запускает `test/models.cjs`, `test/commands.cjs`, `test/localize.cjs`,
+`test/key-resolution.cjs` и `test/client.cjs` на собранном дереве `out/`.
+`test/run.cjs` требует `ALLTOKENS_API_KEY` и сеть, поэтому в обычный прогон не входит.
+
+Структура репозитория:
+
+```
+src/                    исходники TypeScript (consts, config, auth, i18n, client/, provider/, runtime/)
+out/                    собранное расширение, генерируется tsc и не коммитится
+resources/              иконка и страницы гайда (en + ru)
+docs/                   баннер репозитория
+test/                   headless-тесты с подставным модулем vscode
+tsconfig.json           параметры компилятора
+vscode.proposed...d.ts  локальные типы для thinking- и data-частей ответа
+```
+
+## Публикация
+
+Расширение публикуется в Visual Studio Marketplace под издателем `toshinamura`.
+
+Разовая настройка:
+
+1. Создайте издателя `toshinamura` на https://marketplace.visualstudio.com/manage
+   (ID должен совпадать с `publisher` в `package.json`; идентификатор расширения
+   будет `toshinamura.alltokens-copilot-provider`).
+2. Создайте Personal Access Token в Azure DevOps со scope **Marketplace → Manage**
+   и организацией **All accessible organizations**, затем сохраните его в
+   `VSCE_PAT`.
+
+Публикация:
+
+```powershell
+$env:VSCE_PAT = '<токен>'
+npx vsce login toshinamura     # один раз на машине
+npm run publish                # соберёт и опубликует версию из package.json
+
+# или загрузка готового пакета
+npx vsce publish --packagePath dist/alltokens-copilot-provider-0.4.0.vsix
+```
+
+Опубликованную версию нельзя заменить: перед каждой загрузкой поднимайте `version`
+и обновляйте `CHANGELOG.md`.
 
 ## Отказ от ответственности
 

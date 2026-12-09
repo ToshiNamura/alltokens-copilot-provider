@@ -1,0 +1,51 @@
+import vscode from 'vscode';
+import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS } from './consts';
+import type { StoredModel } from './types';
+
+export function getConfiguration(): vscode.WorkspaceConfiguration {
+	return vscode.workspace.getConfiguration(CONFIG_SECTION);
+}
+
+export function getBaseUrl(): string {
+	const value = String(getConfiguration().get('baseUrl') || DEFAULT_BASE_URL).trim();
+	return value.replace(/\/+$/u, '');
+}
+
+export function getTimeoutMs(): number {
+	const value = Number(getConfiguration().get('requestTimeoutMs'));
+	return value > 0 ? value : DEFAULT_REQUEST_TIMEOUT_MS;
+}
+
+/** Extra headers configured by the user; invalid entries are ignored. */
+export function getRequestHeaders(): Record<string, string> {
+	const value = getConfiguration().get<unknown>('requestHeaders');
+	if (!value || typeof value !== 'object') {
+		return {};
+	}
+	const headers: Record<string, string> = {};
+	for (const [name, headerValue] of Object.entries(value)) {
+		if (typeof headerValue === 'string' && headerValue.trim()) {
+			headers[name] = headerValue;
+		}
+	}
+	return headers;
+}
+
+/** Raw configured models; entries are validated later by `normalizeModel`. */
+export function getConfiguredModels(): StoredModel[] {
+	const value = getConfiguration().get<unknown>('models');
+	if (!Array.isArray(value)) {
+		return [];
+	}
+	return value.filter((entry): entry is StoredModel => Boolean(entry) && typeof entry === 'object');
+}
+
+export async function updateConfiguredModels(models: readonly StoredModel[]): Promise<void> {
+	await getConfiguration().update('models', models, vscode.ConfigurationTarget.Global);
+}
+
+/** Automation fallback; environment and SecretStorage win over this value. */
+export function getSettingsApiKey(): string | undefined {
+	const value = getConfiguration().get<unknown>('apiKey');
+	return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}

@@ -4,6 +4,35 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-09
+
+### Changed
+
+- The extension is now TypeScript: sources live in `src/` and are compiled to
+  `out/` with `tsc` (`npm run compile`). The hand-written `out/extension.js` is
+  gone and `out/` is a build artifact that is no longer committed.
+- Publisher changed from `local` to `toshinamura`, so the extension can be
+  published to the Marketplace as `toshinamura.alltokens-copilot-provider`;
+  added `npm run publish` and a publishing section to both READMEs.
+- Code is split into layers: `consts`, `types`, `config`, `auth`, `i18n`,
+  `logger`, `client/` (HTTP, catalog, errors), `provider/` (models, conversion,
+  streaming, tokens) and `runtime/` (lifecycle, commands, registration).
+- Packaging moved from `build.ps1` to `@vscode/vsce` (`npm run package`); the
+  manual `extension.vsixmanifest` and `[Content_Types].xml` files are removed.
+- Tests run against the compiled modules instead of the internal `__test` export;
+  `npm test` compiles first and also runs `test/key-resolution.cjs`.
+
+### Added
+
+- `alltokens.requestHeaders` setting for proxy and routing headers; it applies to
+  both chat and catalog requests.
+- Actionable hints for HTTP 401/402/429/5xx errors.
+- The model picker refreshes when the API key changes in another VS Code window.
+- Token estimation calibrated from reported `usage`, so the context indicator
+  tracks the model more closely.
+- `test/client.cjs` covering request headers, catalog mapping, SSE parsing and
+  HTTP errors.
+
 ## [0.3.3] - 2026-12-09
 
 ### Added

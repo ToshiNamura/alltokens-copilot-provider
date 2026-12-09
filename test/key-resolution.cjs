@@ -39,7 +39,7 @@ const vscodeStub = {
 	EventEmitter,
 	Disposable,
 	window: {
-		createOutputChannel: () => ({ appendLine: line => console.log('[log]', line), show() { }, dispose() { } }),
+		createOutputChannel: () => ({ info: line => console.log('[log]', line), warn: () => { }, error: () => { }, debug: () => { }, appendLine: line => console.log('[log]', line), show() { }, dispose() { } }),
 		showInputBox: async () => undefined,
 		showInformationMessage: () => undefined,
 		showErrorMessage: () => undefined,
@@ -72,7 +72,7 @@ Module._load = function (request, parent, isMain) {
 	if (request === 'vscode') {
 		return vscodeStub;
 	}
-	if (request === 'child_process') {
+	if (request === 'child_process' || request === 'node:child_process') {
 		return childProcessStub;
 	}
 	return originalLoad.call(this, request, parent, isMain);

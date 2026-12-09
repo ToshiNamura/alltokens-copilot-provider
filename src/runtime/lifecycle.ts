@@ -1,0 +1,16 @@
+import vscode from 'vscode';
+import { logger } from '../logger';
+import { registerCommands } from './commands';
+import { registerProvider } from './provider';
+
+export function activate(context: vscode.ExtensionContext): void {
+	logger.info('AllTokens provider activating');
+	const provider = registerProvider(context);
+	registerCommands(context, provider);
+	logger.info('AllTokens provider activated');
+}
+
+export function deactivate(): void {
+	logger.info('AllTokens provider deactivated');
+	logger.dispose();
+}

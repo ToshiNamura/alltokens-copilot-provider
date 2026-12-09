@@ -1,0 +1,288 @@
+import vscode from 'vscode';
+import { AuthManager } from '../auth';
+import { CatalogMetadataCache } from '../catalog';
+import { buildRequestHeaders } from '../client/headers';
+import { AllTokensClient } from '../client/core';
+import { fetchCatalog } from '../client/catalog';
+import {
+	getBaseUrl,
+	getConfiguredModels,
+	getRequestHeaders,
+	getTimeoutMs,
+	updateConfiguredModels,
+} from '../config';
+import { DEFAULT_CHARS_PER_TOKEN } from '../consts';
+import { errorMessage } from '../json';
+import { t } from '../i18n';
+import { logger } from '../logger';
+import type { CatalogEntry, StoredModel } from '../types';
+import { convertMessages, convertTools } from './convert';
+import {
+	addModelToList,
+	catalogQuickPickItems,
+	getModels,
+	normalizeModel,
+	removeModelsFromList,
+	toChatInfo,
+	type ChatInfoContext,
+	type ModelPickerChatInformation,
+} from './models';
+import { streamChatResponse } from './stream';
+import { countRequestChars, estimateTokens, extractText, updateCharsPerToken } from './tokens';
+
+export type { ModelPickerChatInformation } from './models';
+
+type StoredModelWithId = StoredModel & { id: string };
+
+function storedModelsWithId(): StoredModelWithId[] {
+	return getConfiguredModels().filter((item): item is StoredModelWithId => typeof item.id === 'string');
+}
+
+/**
+ * AllTokens language model provider: publishes configured models to the Copilot
+ * model picker and streams OpenAI-compatible chat completions.
+ */
+export class AllTokensProvider implements vscode.LanguageModelChatProvider {
+	private readonly auth: AuthManager;
+	private readonly catalogCache = new CatalogMetadataCache();
+	private readonly onDidChangeEmitter = new vscode.EventEmitter<void>();
+	private charsPerToken = DEFAULT_CHARS_PER_TOKEN;
+
+	readonly onDidChangeLanguageModelChatInformation = this.onDidChangeEmitter.event;
+
+	constructor(context: vscode.ExtensionContext) {
+		this.auth = new AuthManager(context.secrets);
+	}
+
+	refresh(): void {
+		this.auth.invalidate();
+		this.onDidChangeEmitter.fire();
+	}
+
+	async provideLanguageModelChatInformation(
+		_options: vscode.PrepareLanguageModelChatModelOptions,
+		_token: vscode.CancellationToken,
+	): Promise<ModelPickerChatInformation[]> {
+		const apiKey = await this.auth.getApiKey();
+		const hasApiKey = Boolean(apiKey);
+		const baseUrl = getBaseUrl();
+		const context: ChatInfoContext = { hasApiKey, baseUrl };
+		return getModels().map(model => toChatInfo(model, {
+			...context,
+			meta: this.catalogCache.get(model.id),
+		}));
+	}
+
+	async provideLanguageModelChatResponse(
+		modelInfo: vscode.LanguageModelChatInformation,
+		messages: readonly vscode.LanguageModelChatRequestMessage[],
+		options: vscode.ProvideLanguageModelChatResponseOptions,
+		progress: vscode.Progress<vscode.LanguageModelResponsePart>,
+		token: vscode.CancellationToken,
+	): Promise<void> {
+		const apiKey = await this.auth.getApiKey();
+		if (!apiKey) {
+			throw new Error(t('keyMissing'));
+		}
+
+		const model = getModels().find(item => item.id === modelInfo.id)
+			?? normalizeModel({
+				id: modelInfo.id,
+				name: modelInfo.name || modelInfo.id,
+				maxInputTokens: modelInfo.maxInputTokens,
+				maxOutputTokens: modelInfo.maxOutputTokens,
+			});
+		if (!model) {
+			throw new Error(`AllTokens model ${modelInfo.id} is not configured.`);
+		}
+
+		const requestMessages = convertMessages(messages);
+		const requestChars = countRequestChars(requestMessages);
+		const modelOptions = options.modelOptions ?? {};
+		const client = new AllTokensClient({
+			baseUrl: getBaseUrl(),
+			apiKey,
+			headers: getRequestHeaders(),
+			timeoutMs: getTimeoutMs(),
+		});
+
+		await streamChatResponse({
+			client,
+			request: {
+				model: model.id,
+				messages: requestMessages,
+				maxTokens: model.maxOutputTokens,
+				tools: convertTools(options.tools),
+				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
+				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
+			},
+			progress,
+			token,
+			onUsage: usage => {
+				this.charsPerToken = updateCharsPerToken(this.charsPerToken, requestChars, usage.prompt_tokens);
+			},
+		});
+	}
+
+	async provideTokenCount(
+		_modelInfo: vscode.LanguageModelChatInformation,
+		text: string | vscode.LanguageModelChatRequestMessage,
+		_token: vscode.CancellationToken,
+	): Promise<number> {
+		return estimateTokens(extractText(text), this.charsPerToken);
+	}
+
+	// ---- Command handlers ----
+
+	async configureApiKey(): Promise<void> {
+		const saved = await this.auth.promptForApiKey();
+		if (saved) {
+			this.refresh();
+		}
+	}
+
+	async clearApiKey(): Promise<void> {
+		await this.auth.clearApiKey();
+		this.refresh();
+		vscode.window.showInformationMessage(t('keyRemoved'));
+	}
+
+	async addModel(): Promise<void> {
+		const apiKey = await this.auth.getApiKey(true);
+		if (!apiKey) {
+			vscode.window.showErrorMessage(t('addNoKey'));
+			return;
+		}
+
+		let catalog: CatalogEntry[];
+		try {
+			catalog = await fetchCatalog(getBaseUrl(), { apiKey, headers: getRequestHeaders() });
+			this.catalogCache.replace(catalog);
+		} catch (error) {
+			logger.error('Catalog request failed', error);
+			vscode.window.showErrorMessage(t('catalogFailed', errorMessage(error)));
+			return;
+		}
+
+		if (catalog.length === 0) {
+			vscode.window.showWarningMessage(t('catalogEmpty'));
+			return;
+		}
+
+		const picked = await vscode.window.showQuickPick(catalogQuickPickItems(catalog), {
+			title: t('addTitle'),
+			placeHolder: t('addPlaceholder'),
+			matchOnDescription: true,
+			matchOnDetail: true,
+		});
+		if (!picked) {
+			return;
+		}
+
+		const entry = picked.entry;
+		const current = storedModelsWithId();
+		if (current.some(item => item.id === entry.id)) {
+			vscode.window.showInformationMessage(t('modelAlready', entry.id));
+			return;
+		}
+
+		const stored: StoredModelWithId = {
+			id: entry.id,
+			name: entry.name,
+			contextWindow: entry.contextWindow,
+			maxOutputTokens: entry.maxOutputTokens,
+			toolCalling: entry.toolCalling,
+			vision: entry.vision,
+			description: entry.description || undefined,
+			inputPrice: entry.pricing && entry.pricing.prompt > 0 ? entry.pricing.prompt : undefined,
+			outputPrice: entry.pricing && entry.pricing.completion > 0 ? entry.pricing.completion : undefined,
+		};
+		await updateConfiguredModels(addModelToList(current, stored));
+		this.refresh();
+		vscode.window.showInformationMessage(t('modelAdded', entry.id));
+	}
+
+	async removeModel(): Promise<void> {
+		const models = storedModelsWithId();
+		if (models.length === 0) {
+			vscode.window.showInformationMessage(t('noModels'));
+			return;
+		}
+
+		const picks = await vscode.window.showQuickPick(
+			models.map(model => ({
+				label: model.id,
+				description: typeof model.name === 'string' ? model.name : '',
+			})),
+			{
+				title: t('removeTitle'),
+				placeHolder: t('removePlaceholder'),
+				canPickMany: true,
+			},
+		);
+		if (!picks || picks.length === 0) {
+			return;
+		}
+
+		await updateConfiguredModels(removeModelsFromList(models, picks.map(pick => pick.label)));
+		this.refresh();
+		vscode.window.showInformationMessage(t('removedCount', picks.length));
+	}
+
+	async refreshModels(): Promise<void> {
+		await this.ensureCatalogMetadata(true);
+		this.refresh();
+		vscode.window.showInformationMessage(t('refreshDone'));
+	}
+
+	async testConnection(): Promise<void> {
+		const apiKey = await this.auth.getApiKey(true);
+		if (!apiKey) {
+			vscode.window.showErrorMessage(t('testNoKey'));
+			return;
+		}
+
+		const baseUrl = getBaseUrl();
+		logger.info(`GET ${baseUrl}/models`);
+		try {
+			const response = await fetch(`${baseUrl}/models`, {
+				headers: buildRequestHeaders(apiKey, getRequestHeaders()),
+			});
+			const text = await response.text();
+			if (!response.ok) {
+				logger.error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
+				vscode.window.showErrorMessage(t('testHttp', response.status, text.slice(0, 200)));
+				return;
+			}
+			const payload = JSON.parse(text) as { data?: unknown };
+			const count = Array.isArray(payload.data) ? payload.data.length : 0;
+			vscode.window.showInformationMessage(t('testOk', count, baseUrl));
+		} catch (error) {
+			logger.error(`Connection test failed: ${errorMessage(error)}`);
+			vscode.window.showErrorMessage(t('testFailed', errorMessage(error)));
+		}
+	}
+
+	/** Refreshes catalog metadata used by the picker; returns whether it changed. */
+	async ensureCatalogMetadata(force = false): Promise<boolean> {
+		if (!force && this.catalogCache.isFresh()) {
+			return false;
+		}
+		const apiKey = await this.auth.getApiKey();
+		if (!apiKey) {
+			return false;
+		}
+		try {
+			const catalog = await fetchCatalog(getBaseUrl(), { apiKey, headers: getRequestHeaders() });
+			this.catalogCache.replace(catalog);
+			return true;
+		} catch (error) {
+			logger.warn(`Catalog metadata refresh failed: ${errorMessage(error)}`);
+			return false;
+		}
+	}
+
+	dispose(): void {
+		this.onDidChangeEmitter.dispose();
+	}
+}

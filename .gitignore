@@ -1,6 +1,7 @@
 # Build output
 dist/
 *.vsix
+out/
 
 # Dependencies and test caches
 node_modules/

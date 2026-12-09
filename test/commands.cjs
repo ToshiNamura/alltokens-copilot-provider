@@ -36,7 +36,7 @@ const vscodeStub = {
 	Disposable,
 	ConfigurationTarget: { Global: 1 },
 	window: {
-		createOutputChannel: () => ({ appendLine: () => { }, show() { }, dispose() { } }),
+		createOutputChannel: () => ({ info: () => { }, warn: () => { }, error: () => { }, debug: () => { }, appendLine: () => { }, show() { }, dispose() { } }),
 		showInputBox: async () => undefined,
 		showQuickPick: async items => quickPickResponse(items),
 		showInformationMessage: message => { messages.push(message); },

@@ -13,6 +13,7 @@
 	"config.baseUrl": "Базовый URL OpenAI-совместимого API AllTokens. Запросы идут на `${baseUrl}/chat/completions`.",
 	"config.apiKey": "Резервный API-ключ; используется, только если `ALLTOKENS_API_KEY` не задан в окружении и ключ не сохранён командой **AllTokens: Задать API-ключ**.",
 	"config.requestTimeoutMs": "Таймаут одного запроса к чату в миллисекундах.",
+	"config.requestHeaders": "Дополнительные HTTP-заголовки для всех запросов AllTokens: генерация и каталог моделей. Полезно для прокси и маршрутизации.",
 	"config.models": "Модели в списке выбора. По умолчанию пусто: добавляйте их командой **AllTokens: Добавить модель**.",
 	"config.models.id": "Идентификатор модели для API, например meta/muse-ember-1.1:free.",
 	"config.models.name": "Отображаемое имя в списке моделей.",

@@ -34,7 +34,7 @@ const vscodeStub = {
 	Disposable,
 	ConfigurationTarget: { Global: 1 },
 	window: {
-		createOutputChannel: () => ({ appendLine: () => { }, show() { }, dispose() { } }),
+		createOutputChannel: () => ({ info: () => { }, warn: () => { }, error: () => { }, debug: () => { }, appendLine: () => { }, show() { }, dispose() { } }),
 		showInputBox: async () => undefined,
 		showQuickPick: async () => undefined,
 		showInformationMessage: () => undefined,
@@ -67,7 +67,9 @@ Module._load = function (request, parent, isMain) {
 global.fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ data: [] }) });
 
 const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
-const { __test } = extension;
+const models = require(path.join(__dirname, '..', 'out', 'provider', 'models.js'));
+const catalog = require(path.join(__dirname, '..', 'out', 'catalog.js'));
+const tokens = require(path.join(__dirname, '..', 'out', 'provider', 'tokens.js'));
 const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
 
 (async () => {
@@ -90,16 +92,21 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.deepStrictEqual(infos, [], 'default model list must be empty');
 
 	// Adding a model to the list deduplicates by id.
-	const model = __test.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
+	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
 	assert.strictEqual(model.maxInputTokens, 992000);
-	let list = __test.addModelToList([], model);
+	let list = models.addModelToList([], model);
 	assert.strictEqual(list.length, 1);
-	list = __test.addModelToList(list, model);
+	list = models.addModelToList(list, model);
 	assert.strictEqual(list.length, 1, 'duplicate must not be added');
 
 	// Removing by id.
-	const removed = __test.removeModelsFromList(list, ['meta/muse-ember-1.1:free']);
+	const removed = models.removeModelsFromList(list, ['meta/muse-ember-1.1:free']);
 	assert.deepStrictEqual(removed, []);
+
+	// Adaptive token estimation: calibrated from usage, clamped to a sane range.
+	assert.strictEqual(tokens.estimateTokens('abcdefgh', 4), 2);
+	assert.ok(tokens.updateCharsPerToken(4, 1000, 200) > 4, 'ratio must follow the API usage');
+	assert.strictEqual(tokens.updateCharsPerToken(4, 0, 1), 4, 'missing request data must not change the ratio');
 
 	// Configured models are published, limits are derived.
 	settings.models = [model];
@@ -110,7 +117,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(infos[0].maxOutputTokens, 8000);
 
 	// Catalog entry -> stored model shape.
-	const mapped = __test.mapCatalogEntry({
+	const mapped = catalog.mapCatalogEntry({
 		id: 'qwen/qwen4-max',
 		name: 'Qwen4 Max',
 		context_length: 1000000,
@@ -122,13 +129,13 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(mapped.vision, true);
 	assert.strictEqual(mapped.maxOutputTokens, 32000);
 
-	const items = __test.catalogQuickPickItems([mapped]);
+	const items = models.catalogQuickPickItems([mapped]);
 	assert.strictEqual(items[0].label, 'qwen/qwen4-max');
 	assert.ok(items[0].description.includes('1.0M ctx'));
 	assert.ok(items[0].description.includes('tools'));
 
 	// Removing every configured model empties the picker again.
-	settings.models = __test.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free']);
+	settings.models = models.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free']);
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos, []);
 

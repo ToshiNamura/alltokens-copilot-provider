@@ -51,7 +51,7 @@ const vscodeStub = {
 	EventEmitter,
 	Disposable,
 	window: {
-		createOutputChannel: () => ({ appendLine: line => console.log('[log]', line), show() {}, dispose() {} }),
+		createOutputChannel: () => ({ info: line => console.log('[log]', line), warn: () => { }, error: () => { }, debug: () => { }, appendLine: line => console.log('[log]', line), show() { }, dispose() { } }),
 		showInputBox: async () => undefined,
 		showInformationMessage: () => undefined,
 		showErrorMessage: message => console.error('[error]', message),
