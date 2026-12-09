@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - English and Russian localization: `package.nls.json`, `package.nls.ru.json`,
   Russian walkthrough pages (`*.nls.ru.md`) and localized runtime messages.
 
+### Fixed
+
+- Banner typography: all lines are baseline-aligned, the separator is a circle
+  centred on the x-height, and the mark is centred against the text block.
+
 ## [0.3.1] - 2026-12-09
 
 ### Changed

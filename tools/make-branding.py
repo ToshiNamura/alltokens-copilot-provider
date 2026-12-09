@@ -152,44 +152,59 @@ def banner(size=(1600, 500)):
 
     icon_size = int(260 * scale)
     logo = icon(1024).resize((icon_size, icon_size), Image.LANCZOS)
-    icon_x, icon_y = int(88 * scale), (height - icon_size) // 2
-    canvas.alpha_composite(logo, (icon_x, icon_y))
 
-    text_x = icon_x + icon_size + int(52 * scale)
+    text_x = int(88 * scale) + icon_size + int(52 * scale)
     title_font = font(SEGOE_BOLD, int(74 * scale))
     product_font = font(SEGOE_SEMIBOLD, int(40 * scale))
     subtitle_font = font(SEGOE, int(30 * scale))
+    models_font = font(SEGOE_SEMIBOLD, int(26 * scale))
+    meta_font = font(SEGOE, int(24 * scale))
+
+    title_baseline = int(204 * scale)
+    subtitle_baseline = int(262 * scale)
+    meta_baseline = int(322 * scale)
+
+    # Center the mark against the text block instead of the canvas.
+    title_top = title_baseline + draw.textbbox((0, 0), "AllTokens", font=title_font, anchor="ls")[1]
+    meta_bottom = meta_baseline + draw.textbbox((0, 0), "Unofficial VS Code Extension", font=meta_font, anchor="ls")[3]
+    icon_y = int((title_top + meta_bottom) / 2 - icon_size / 2)
+    canvas.alpha_composite(logo, (int(88 * scale), icon_y))
 
     title = "AllTokens"
-    draw.text((text_x, int(118 * scale)), title, font=title_font, fill=TEXT)
-    title_box = draw.textbbox((text_x, int(118 * scale)), title, font=title_font)
+    draw.text((text_x, title_baseline), title, font=title_font, fill=TEXT, anchor="ls")
+    title_width = draw.textlength(title, font=title_font)
     draw.text(
-        (title_box[2] + int(18 * scale), title_box[1] + int(16 * scale)),
+        (text_x + title_width + int(18 * scale), title_baseline),
         "Copilot Provider",
         font=product_font,
         fill=(124, 196, 255),
+        anchor="ls",
     )
 
     draw.text(
-        (text_x, int(220 * scale)),
+        (text_x, subtitle_baseline),
         "OpenAI-compatible models in Copilot Chat",
         font=subtitle_font,
         fill=MUTED,
+        anchor="ls",
     )
 
-    meta_y = int(298 * scale)
-    models_font = font(SEGOE_SEMIBOLD, int(26 * scale))
-    meta_font = font(SEGOE, int(24 * scale))
     models_text = "470+ models"
-    draw.text((text_x, meta_y), models_text, font=models_font, fill=(124, 196, 255))
-    models_box = draw.textbbox((text_x, meta_y), models_text, font=models_font)
-    dot_x = models_box[2] + int(16 * scale)
-    draw.text((dot_x, meta_y), "·", font=meta_font, fill=(71, 85, 105))
+    draw.text((text_x, meta_baseline), models_text, font=models_font, fill=(124, 196, 255), anchor="ls")
+    models_width = draw.textlength(models_text, font=models_font)
+    dot_x = text_x + models_width + int(14 * scale)
+    dot_radius = max(2, int(2.5 * scale))
+    dot_center_y = meta_baseline - int(9 * scale)
+    draw.ellipse(
+        [dot_x, dot_center_y - dot_radius, dot_x + dot_radius * 2, dot_center_y + dot_radius],
+        fill=(100, 116, 139),
+    )
     draw.text(
-        (dot_x + int(18 * scale), meta_y),
+        (dot_x + dot_radius * 2 + int(14 * scale), meta_baseline),
         "Unofficial VS Code Extension",
         font=meta_font,
         fill=MUTED,
+        anchor="ls",
     )
 
     draw.text(
