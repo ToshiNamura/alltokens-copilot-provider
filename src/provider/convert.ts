@@ -1,7 +1,10 @@
 import vscode from 'vscode';
-import { LANGUAGE_MODEL_CHAT_SYSTEM_ROLE } from '../consts';
+import { LANGUAGE_MODEL_CHAT_SYSTEM_ROLE, SUBAGENT_TOOL_NAMES } from '../consts';
 import { safeStringify } from '../json';
 import type { ApiMessage, ApiTool, ApiToolCall, UserContentPart } from '../types';
+
+/** `hide` keeps subagent launchers away from the model; `allow` forwards them. */
+export type SubagentToolMode = 'hide' | 'allow';
 
 type ChatRole = vscode.LanguageModelChatMessageRole | number;
 
@@ -169,11 +172,20 @@ export function convertMessages(
 
 export function convertTools(
 	tools: readonly vscode.LanguageModelChatTool[] | undefined,
+	subagentTools: SubagentToolMode = 'hide',
 ): ApiTool[] | undefined {
 	if (!Array.isArray(tools) || tools.length === 0) {
 		return undefined;
 	}
-	return tools.map(tool => ({
+	// Subagent launchers need a model hosted by GitHub: with a BYOK model they always
+	// fail with "400 The requested model is not supported" and the agent loops on them.
+	const forwarded = subagentTools === 'allow'
+		? tools
+		: tools.filter(tool => !SUBAGENT_TOOL_NAMES.includes(tool.name.toLowerCase()));
+	if (forwarded.length === 0) {
+		return undefined;
+	}
+	return forwarded.map(tool => ({
 		type: 'function' as const,
 		function: {
 			name: tool.name,
@@ -181,4 +193,16 @@ export function convertTools(
 			parameters: tool.inputSchema || { type: 'object', properties: {} },
 		},
 	}));
+}
+
+/** Subagent launchers that are present in the offered tool list, for logging. */
+export function findSubagentTools(
+	tools: readonly vscode.LanguageModelChatTool[] | undefined,
+): string[] {
+	if (!Array.isArray(tools)) {
+		return [];
+	}
+	return tools
+		.filter(tool => SUBAGENT_TOOL_NAMES.includes(tool.name.toLowerCase()))
+		.map(tool => tool.name);
 }

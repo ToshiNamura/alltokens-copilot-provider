@@ -125,6 +125,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | `alltokens.models` | `[]` | Configured models; managed by the add/remove commands. |
 | `alltokens.requestTimeoutMs` | `180000` | Inactivity timeout: aborts only when the model sends nothing for this long. Long streams are not cut. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
+| `alltokens.subagentTools` | `hide` | `hide` drops `task` and `search_code_subagent` from the tool list, because they cannot work with a BYOK model. `allow` forwards them unchanged. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |
 
@@ -139,6 +140,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | Answer stops mid-sentence at a round number | An output limit is configured: set `alltokens.maxOutputTokens` to `0` (default) and remove `maxOutputTokens` from the model entry in `alltokens.models`. The extension then sends no `max_tokens` and the model decides. |
 | A request fails | Open **AllTokens: Show Logs** — it contains the URL, status and response body. |
 | The answer stops with no error | The log now ends each request with `stream finished ... finish=... completion_tokens=...`. `finish=length` means a limit was hit, a timeout names the idle gap, and an in-stream provider error is reported instead of being dropped. |
+| The agent repeats the same tool call forever | Subagent launchers (`task`, `search_code_subagent`) need a GitHub-hosted model and fail with a BYOK one (`400 The requested model is not supported`), after which the agent may loop. They are hidden by default; keep `alltokens.subagentTools` at `hide`, or pick a Copilot-hosted model when you need delegation. |
 
 ## Development
 

@@ -4,6 +4,23 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-09
+
+### Fixed
+
+- The agent no longer loops on subagent tools. `task`, `search_code_subagent` and
+  other subagent launchers require a model hosted by GitHub; with a BYOK model the
+  service answers `400 The requested model is not supported` (or `403 forbidden`)
+  and the agent kept retrying the same call — 22 retries in one session. These
+  tools are now left out of the tool list by default.
+
+### Added
+
+- `alltokens.subagentTools` (`hide` by default, `allow` to forward everything).
+- A one-time log line names the hidden tools and the setting to change.
+- `test/models.cjs` covers tool filtering, including a list reduced to subagent
+  launchers only.
+
 ## [0.4.2] - 2026-12-09
 
 ### Fixed

@@ -70,6 +70,7 @@ const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 const models = require(path.join(__dirname, '..', 'out', 'provider', 'models.js'));
 const catalog = require(path.join(__dirname, '..', 'out', 'catalog.js'));
 const tokens = require(path.join(__dirname, '..', 'out', 'provider', 'tokens.js'));
+const convert = require(path.join(__dirname, '..', 'out', 'provider', 'convert.js'));
 const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
 
 (async () => {
@@ -108,6 +109,21 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(tokens.estimateTokens('abcdefgh', 4), 2);
 	assert.ok(tokens.updateCharsPerToken(4, 1000, 200) > 4, 'ratio must follow the API usage');
 	assert.strictEqual(tokens.updateCharsPerToken(4, 0, 1), 4, 'missing request data must not change the ratio');
+
+	// Subagent launchers are hidden by default: they always fail with a BYOK model
+	// ("400 The requested model is not supported") and the agent loops on them.
+	const offeredTools = [
+		{ name: 'powershell', description: 'Run a command', inputSchema: { type: 'object' } },
+		{ name: 'task', description: 'Launch a subagent', inputSchema: { type: 'object' } },
+		{ name: 'search_code_subagent', description: 'Search via subagent', inputSchema: { type: 'object' } },
+	];
+	const hiddenTools = convert.convertTools(offeredTools);
+	assert.deepStrictEqual(hiddenTools.map(tool => tool.function.name), ['powershell']);
+	assert.deepStrictEqual(convert.findSubagentTools(offeredTools), ['task', 'search_code_subagent']);
+	const allowedTools = convert.convertTools(offeredTools, 'allow');
+	assert.strictEqual(allowedTools.length, 3, '"allow" must forward every tool');
+	assert.deepStrictEqual(convert.convertTools([{ name: 'task', description: '' }]), undefined,
+		'a tool list reduced to subagent launchers must be omitted');
 
 	// No configured output limit -> nothing is sent as max_tokens, the picker shows a derived budget.
 	const autoModel = models.normalizeModel({ id: 'anthropic/claude-sonnet-5', contextWindow: 1000000 });

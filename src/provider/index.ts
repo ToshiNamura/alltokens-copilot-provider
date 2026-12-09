@@ -8,6 +8,7 @@ import {
 	getBaseUrl,
 	getConfiguredModels,
 	getRequestHeaders,
+	getSubagentToolsMode,
 	getTimeoutMs,
 	updateConfiguredModels,
 } from '../config';
@@ -16,7 +17,7 @@ import { errorMessage } from '../json';
 import { t } from '../i18n';
 import { logger } from '../logger';
 import type { CatalogEntry, StoredModel } from '../types';
-import { convertMessages, convertTools } from './convert';
+import { convertMessages, convertTools, findSubagentTools } from './convert';
 import {
 	addModelToList,
 	catalogQuickPickItems,
@@ -33,6 +34,18 @@ import { countRequestChars, estimateTokens, extractText, updateCharsPerToken } f
 export type { ModelPickerChatInformation } from './models';
 
 type StoredModelWithId = StoredModel & { id: string };
+
+let hiddenSubagentToolsLogged = false;
+
+function logHiddenSubagentTools(names: readonly string[]): void {
+	if (hiddenSubagentToolsLogged) {
+		return;
+	}
+	hiddenSubagentToolsLogged = true;
+	logger.info(
+		`Subagent tools hidden from BYOK models (${names.join(', ')}): they need a GitHub-hosted model. Set alltokens.subagentTools to "allow" to forward them.`,
+	);
+}
 
 function storedModelsWithId(): StoredModelWithId[] {
 	return getConfiguredModels().filter((item): item is StoredModelWithId => typeof item.id === 'string');
@@ -99,6 +112,13 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		const requestMessages = convertMessages(messages);
 		const requestChars = countRequestChars(requestMessages);
 		const modelOptions = options.modelOptions ?? {};
+		const subagentTools = getSubagentToolsMode();
+		if (subagentTools === 'hide') {
+			const hidden = findSubagentTools(options.tools);
+			if (hidden.length > 0) {
+				logHiddenSubagentTools(hidden);
+			}
+		}
 		const client = new AllTokensClient({
 			baseUrl: getBaseUrl(),
 			apiKey,
@@ -112,7 +132,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				model: model.id,
 				messages: requestMessages,
 				maxTokens: model.requestMaxTokens,
-				tools: convertTools(options.tools),
+				tools: convertTools(options.tools, subagentTools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
 			},

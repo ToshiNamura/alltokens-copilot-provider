@@ -50,6 +50,13 @@ export const MODEL_VERSION = '1.0.0';
 // VS Code's internal LanguageModelChatMessageRole.System is not exposed in @types/vscode.
 export const LANGUAGE_MODEL_CHAT_SYSTEM_ROLE = 3;
 
+/**
+ * Tools that delegate work to a subagent. They require a model hosted by GitHub, so
+ * with a BYOK model every call fails with "400 The requested model is not supported"
+ * and the agent keeps retrying the same call instead of doing the work itself.
+ */
+export const SUBAGENT_TOOL_NAMES: readonly string[] = ['task', 'search_code_subagent'];
+
 export const DEFAULT_CHARS_PER_TOKEN = 4;
 
 export const MIN_CHARS_PER_TOKEN = 2;

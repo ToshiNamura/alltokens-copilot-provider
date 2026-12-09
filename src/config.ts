@@ -1,5 +1,6 @@
 import vscode from 'vscode';
 import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS } from './consts';
+import type { SubagentToolMode } from './provider/convert';
 import type { StoredModel } from './types';
 
 export function getConfiguration(): vscode.WorkspaceConfiguration {
@@ -23,6 +24,16 @@ export function getTimeoutMs(): number {
 export function getMaxOutputTokens(): number {
 	const value = Number(getConfiguration().get('maxOutputTokens'));
 	return value > 0 ? Math.floor(value) : 0;
+}
+
+/**
+ * Whether subagent launchers are forwarded to the model.
+ *
+ * They always fail with BYOK models ("400 The requested model is not supported")
+ * and the agent can loop on them, so they are hidden unless explicitly allowed.
+ */
+export function getSubagentToolsMode(): SubagentToolMode {
+	return getConfiguration().get<unknown>('subagentTools') === 'allow' ? 'allow' : 'hide';
 }
 
 /** Extra headers configured by the user; invalid entries are ignored. */
