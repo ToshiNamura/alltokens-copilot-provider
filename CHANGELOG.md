@@ -4,6 +4,56 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.2] - 2026-12-09
+
+### Fixed
+
+- The routing selector is published under the `reasoningEffort` key. The Copilot
+  harness only renders configuration knobs it knows (`reasoningEffort`, context
+  size) and ignores arbitrary property names, so `objective` appeared in the local
+  agent host but not in the Copilot environment. Values stay `cheapest` /
+  `fastest` / `reliable` / `balanced` and are mapped back to
+  `metadata.objective` when the request is sent.
+- The model tooltip is a plain Markdown string again; a `MarkdownString` object is
+  not what the host types allow and could abort the model card.
+
+### Changed
+
+- The selector values are now the reasoning levels the Copilot harness accepts
+  (`low`, `medium`, `high`, `max`), mapped to AllTokens objectives:
+  `low → cheapest`, `medium → fastest`, `high → balanced`, `max → reliable`.
+  The harness filters `supportedReasoningEfforts` against that fixed list, so the
+  custom names were dropped and the panel never appeared in the Copilot
+  environment. The panel is titled **Thinking level** and the items are labelled
+  `Low` / `Medium` / `High` / `Max`, the same wording Copilot uses for its own
+  models, so the control no longer reads as a vendor-specific option.
+- The selector is now compact: title "Thinking level", and "As configured" is gone
+  from the panel (the command still offers it to clear the value).
+- The catalog description is no longer shown for any model: the picker keeps one
+  line (`1.0M ctx · tools`, or `2.0M ctx · auto-routing` for routers) and the price
+  card, which is unchanged.
+- The router entry shows a one-line description (`2.0M ctx · auto-routing`)
+  instead of the long catalog paragraph.
+- Concrete models publish no tooltip at all. The model card renders the tooltip as
+  the description block (`this._options.description ?? n.tooltip`), so any tooltip
+  text reappeared as a description; the router keeps one line with its context and
+  output limits, without repeating the routing objective the panel already shows.
+
+### Added
+
+- **AllTokens: Set Thinking Level** command, which also works where the panel
+  is not rendered: it writes `alltokens.metadata.objective` and leaves the other
+  routing keys untouched.
+- The provider logs `Publishing N model(s), M with a configuration schema` on
+  every refresh, so a missing panel can be told apart from a host-side limitation.
+
+### Known limitation
+
+- The model card and its price are only rendered by the local picker. The Copilot
+  environment receives `id`, `provider`, `name`, the token limits and
+  `supportsVision` from a BYOK provider, so neither the tooltip nor the price card
+  reaches it, and prices are not shown there.
+
 ## [0.7.0] - 2026-12-09
 
 ### Fixed

@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.7.0",
+	"version": "0.7.2",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -130,6 +130,10 @@
 			{
 				"command": "alltokens.testConnection",
 				"title": "%command.testConnection%"
+			},
+			{
+				"command": "alltokens.setRoutingObjective",
+				"title": "%command.setRoutingObjective%"
 			},
 			{
 				"command": "alltokens.showLogs",

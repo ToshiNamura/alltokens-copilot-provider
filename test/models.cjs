@@ -108,7 +108,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.deepStrictEqual(infos, [], 'an explicitly empty list must stay empty');
 
 	// Adding a model to the list deduplicates by id.
-	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
+	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000, description: 'Catalog description that must not reach the picker' });
 	assert.strictEqual(model.maxInputTokens, 992000);
 	assert.strictEqual(model.requestMaxTokens, 8000, 'an explicit limit is sent as max_tokens');
 	let list = models.addModelToList([], model);
@@ -165,6 +165,8 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(primary.maxInputTokens, 992000);
 	assert.strictEqual(primary.maxOutputTokens, 8000);
 	assert.strictEqual(primary.isUserSelectable, true);
+	assert.strictEqual(primary.detail, '1.0M ctx · tools', 'the catalog description is not shown in the picker');
+	assert.ok(!String(primary.tooltip).includes('Catalog'), 'the description paragraph is gone from the tooltip');
 
 	// Short ids are opt-in; agent definitions need them, the picker does not.
 	settings.exposeModelAliases = true;
@@ -248,10 +250,23 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	const autoInfo = infos.find(info => info.id === 'alltokens/auto');
 	assert.ok(autoInfo.configurationSchema, 'routing models publish a configuration panel');
-	const objectiveProperty = autoInfo.configurationSchema.properties.objective;
-	assert.deepStrictEqual(objectiveProperty.enum, ['auto', 'cheapest', 'fastest', 'reliable', 'balanced']);
-	assert.strictEqual(objectiveProperty.default, 'auto');
-	assert.ok(objectiveProperty.enumItemLabels.length === 5, 'every choice is labelled');
+	const objectiveProperty = autoInfo.configurationSchema.properties.reasoningEffort;
+	assert.ok(objectiveProperty, 'the knob uses the key the Copilot harness renders');
+	assert.deepStrictEqual(objectiveProperty.enum, ['low', 'medium', 'high', 'max'],
+		'the Copilot harness only keeps levels from its own list');
+	assert.strictEqual(objectiveProperty.default, 'low', 'the cheap objective preselects the low level');
+	assert.strictEqual(objectiveProperty.title, 'Thinking level', 'the panel uses the Copilot wording');
+	assert.ok(objectiveProperty.enumItemLabels.length === 4, 'every choice is labelled');
+	assert.deepStrictEqual(objectiveProperty.enumItemLabels, ['Low', 'Medium', 'High', 'Max'],
+		'every level is labelled like the Copilot thinking levels');
+	assert.ok(String(autoInfo.detail).includes('auto-routing'), 'the router entry keeps a one-line description');
+
+	// Without a configured objective the default is the balanced level.
+	delete settings.metadata;
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	const unsetSchema = infos.find(info => info.id === 'alltokens/auto').configurationSchema;
+	assert.strictEqual(unsetSchema.properties.reasoningEffort.default, 'high');
+	settings.metadata = { objective: 'cheapest' };
 
 	// A concrete model has nothing to configure.
 	const concrete = models.toChatInfo(
@@ -259,6 +274,22 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		{ hasApiKey: true, baseUrl: 'https://api.example.test' },
 	);
 	assert.strictEqual(concrete.configurationSchema, undefined, 'concrete models have no objective panel');
+	assert.strictEqual(concrete.tooltip, undefined,
+		'concrete models publish no tooltip: the model card renders it as the description');
+	const routingInfo = infos.find(info => info.configurationSchema);
+	assert.strictEqual(typeof routingInfo.tooltip, 'string', 'the routing tooltip must be a plain string');
+	assert.ok(!String(routingInfo.tooltip).includes('\n'),
+		'the routing tooltip stays a single line, the menu is small');
+	assert.ok(!String(routingInfo.tooltip).includes('Routing'),
+		'the tooltip does not repeat the routing objective, the panel already shows it');
+
+	// The price stays in the card; the name is left alone because the suffix reads badly.
+	const priced = models.toChatInfo(
+		models.normalizeModel({ id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', contextWindow: 1000000, inputPrice: 13, outputPrice: 63 }),
+		{ hasApiKey: true, baseUrl: 'https://api.example.test' },
+	);
+	assert.strictEqual(priced.name, 'GPT-6 Luna', 'the price is not appended to the model name');
+	assert.ok(priced.infoText.pricing.includes('13 ₽/1M'), 'the price stays in the model card');
 
 	// Session choice overrides the configured metadata for that request only.
 	const sendWith = async options => {
@@ -272,13 +303,13 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		);
 		return chatBody.metadata;
 	};
-	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'fastest' } }),
-		{ objective: 'fastest' }, 'a picked objective wins over the setting');
-	assert.deepStrictEqual(await sendWith({ tools: [], modelConfiguration: { objective: 'reliable' } }),
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { reasoningEffort: 'low' } }),
+		{ objective: 'cheapest' }, 'the panel level maps to cheap');
+	assert.deepStrictEqual(await sendWith({ tools: [], modelConfiguration: { reasoningEffort: 'max' } }),
 		{ objective: 'reliable' }, 'modelConfiguration is read as well');
-	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'auto' } }),
-		{ objective: 'cheapest' }, '"auto" keeps the configured objective');
-	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'nonsense' } }),
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'fastest' } }),
+		{ objective: 'fastest' }, 'a raw objective is still accepted');
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { reasoningEffort: 'nonsense' } }),
 		{ objective: 'cheapest' }, 'an unknown value falls back to the setting');
 	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
 	delete settings.metadata;

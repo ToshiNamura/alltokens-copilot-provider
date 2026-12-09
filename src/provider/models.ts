@@ -8,7 +8,7 @@ import {
 	MODEL_VERSION,
 	ROUTING_MODEL_PREFIX,
 } from '../consts';
-import { currentLocale, t } from '../i18n';
+import { t } from '../i18n';
 import { isEmptyMetadata, mergeMetadata, normalizeMetadata, ROUTING_OBJECTIVES, type RoutingMetadata } from '../routing';
 import type { CatalogEntry, ConfiguredModel, StoredModel } from '../types';
 
@@ -25,7 +25,7 @@ export type ModelPickerChatInformation = vscode.LanguageModelChatInformation & {
 	readonly configurationSchema?: ModelConfigurationSchema;
 };
 
-export interface ModelConfigurationProperty {
+export interface MetadataProperty {
 	readonly type: 'string';
 	readonly title: string;
 	readonly enum: readonly string[];
@@ -36,7 +36,34 @@ export interface ModelConfigurationProperty {
 }
 
 export interface ModelConfigurationSchema {
-	readonly properties: Readonly<Record<string, ModelConfigurationProperty>>;
+	readonly properties: Readonly<Record<string, MetadataProperty>>;
+}
+
+/**
+ * Levels accepted by the Copilot harness. Its agent host filters
+ * `supportedReasoningEfforts` against exactly this list, so any other value is
+ * dropped and the panel disappears in the Copilot environment.
+ */
+export const REASONING_LEVELS = ['low', 'medium', 'high', 'max'] as const;
+
+export type ReasoningLevel = (typeof REASONING_LEVELS)[number];
+
+/** Maps the panel level to the AllTokens routing objective it stands for. */
+export const LEVEL_TO_OBJECTIVE: Readonly<Record<ReasoningLevel, (typeof ROUTING_OBJECTIVES)[number]>> = {
+	low: 'cheapest',
+	medium: 'fastest',
+	high: 'balanced',
+	max: 'reliable',
+};
+
+/** Reverse mapping, used to preselect the panel value from the configured objective. */
+export function objectiveToLevel(objective: string | undefined): ReasoningLevel {
+	for (const level of REASONING_LEVELS) {
+		if (objective && LEVEL_TO_OBJECTIVE[level] === objective) {
+			return level;
+		}
+	}
+	return 'high';
 }
 
 /** Options carrying the per-model configuration the user picked in the panel. */
@@ -58,7 +85,18 @@ export interface ChatInfoContext {
 /** `auto` keeps whatever `alltokens.metadata.objective` says. */
 export const OBJECTIVE_AUTO = 'auto';
 
-export const OBJECTIVE_CHOICES: readonly string[] = [OBJECTIVE_AUTO, ...ROUTING_OBJECTIVES];
+/** Choices rendered in the picker panel; "as configured" is omitted to keep the menu narrow. */
+export const OBJECTIVE_CHOICES: readonly string[] = [...REASONING_LEVELS];
+
+/**
+ * Property key used in `configurationSchema`.
+ *
+ * The Copilot harness only forwards `configurationSchema.properties.reasoningEffort`
+ * to its agent host, and the agent host only keeps values from a fixed level list.
+ * Both are respected here; the request handler maps the level back to
+ * AllTokens `metadata.objective`.
+ */
+export const OBJECTIVE_SCHEMA_KEY = 'reasoningEffort';
 
 /** Routing models pick a concrete model per request, so objective applies to them. */
 export function isRoutingModel(id: string): boolean {
@@ -69,16 +107,16 @@ export function isRoutingModel(id: string): boolean {
  * Builds the selector shown in the model picker panel, the same non-public
  * `configurationSchema` field the DeepSeek provider uses for reasoning effort.
  */
-export function buildObjectiveSchema(): ModelConfigurationSchema {
+export function buildObjectiveSchema(currentObjective?: string): ModelConfigurationSchema {
 	return {
 		properties: {
-			objective: {
+			[OBJECTIVE_SCHEMA_KEY]: {
 				type: 'string',
 				title: t('objective.title'),
 				enum: OBJECTIVE_CHOICES,
-				enumItemLabels: OBJECTIVE_CHOICES.map(choice => t(`objective.${choice}`)),
-				enumDescriptions: OBJECTIVE_CHOICES.map(choice => t(`objective.${choice}.desc`)),
-				default: OBJECTIVE_AUTO,
+				enumItemLabels: REASONING_LEVELS.map(level => t(`objective.${LEVEL_TO_OBJECTIVE[level]}`)),
+				enumDescriptions: REASONING_LEVELS.map(level => t(`objective.${LEVEL_TO_OBJECTIVE[level]}.desc`)),
+				default: objectiveToLevel(currentObjective),
 				group: 'navigation',
 			},
 		},
@@ -88,11 +126,14 @@ export function buildObjectiveSchema(): ModelConfigurationSchema {
 /**
  * Reads the objective the user picked for this request.
  *
- * `auto` means "use the configured metadata", so it stops the lookup instead of
- * falling through to a stale per-model value.
+ * The panel sends a reasoning level; a raw objective (older builds or the
+ * command) is accepted too. `auto` means "use the configured metadata".
  */
 export function getConfiguredObjective(options: ResponseOptionsWithConfiguration): string | undefined {
 	const candidates = [
+		options.modelOptions?.[OBJECTIVE_SCHEMA_KEY],
+		options.modelConfiguration?.[OBJECTIVE_SCHEMA_KEY],
+		options.configuration?.[OBJECTIVE_SCHEMA_KEY],
 		options.modelOptions?.objective,
 		options.modelConfiguration?.objective,
 		options.configuration?.objective,
@@ -103,6 +144,10 @@ export function getConfiguredObjective(options: ResponseOptionsWithConfiguration
 		}
 		if (candidate === OBJECTIVE_AUTO) {
 			return undefined;
+		}
+		const level = candidate as ReasoningLevel;
+		if (REASONING_LEVELS.includes(level)) {
+			return LEVEL_TO_OBJECTIVE[level];
 		}
 		if (ROUTING_OBJECTIVES.includes(candidate as (typeof ROUTING_OBJECTIVES)[number])) {
 			return candidate;
@@ -296,45 +341,36 @@ export function toChatInfo(
 ): ModelPickerChatInformation {
 	const warning = context.hasApiKey ? undefined : t('keyWarning');
 	const meta = context.meta;
-	const rawDescription = String(model.description || (meta && meta.description) || '').trim();
-	// The AllTokens catalog describes models in Russian; show it only for the RU UI.
-	const description = currentLocale() === 'ru' ? rawDescription : '';
 	const contextWindow = model.maxInputTokens + model.maxOutputTokens;
 	const isAlias = publishedId !== model.id;
-
-	const detailText = warning
-		? t('keyRequiredDetail')
-		: (description
-			? truncateText(description, 120)
-			: `${formatTokens(contextWindow)} ${t('ctx')} · ${model.toolCalling ? t('tools') : t('noTools')}`);
-
-	let tooltip: string | vscode.MarkdownString;
-	if (warning) {
-		tooltip = warning;
-	} else {
-		const lines = [`**${model.name}** — \`${model.id}\``];
-		if (description) {
-			lines.push('', truncateText(description, 400));
-		}
-		lines.push(
-			'',
-			`${t('tipContext')}: ${formatTokens(contextWindow)} · ${t('tipOutput')}: ${formatTokens(model.maxOutputTokens)}${model.requestMaxTokens ? '' : ` (${t('autoOutput')})`}`,
-			`${t('tipTools')}: ${model.toolCalling ? t('yes') : t('no')} · ${t('tipVision')}: ${model.vision ? t('yes') : t('no')}`,
-			`${t('tipEndpoint')}: ${context.baseUrl}`,
-		);
-		tooltip = makeTooltip(lines.join('\n'));
-	}
-
 	const promptPrice = Number(model.inputPrice ?? (meta && meta.pricing && meta.pricing.prompt) ?? 0);
 	const completionPrice = Number(model.outputPrice ?? (meta && meta.pricing && meta.pricing.completion) ?? 0);
+
+	// The catalog description is not shown: the picker keeps one informative line
+	// (context and tools) plus the price, which stays in `infoText.pricing`.
+	const detailText = warning
+		? t('keyRequiredDetail')
+		: isRoutingModel(model.id)
+			? `${formatTokens(contextWindow)} ${t('ctx')} · ${t('routingDetail')}`
+			: `${formatTokens(contextWindow)} ${t('ctx')} · ${model.toolCalling ? t('tools') : t('noTools')}`;
+
+	let tooltip: string | undefined;
+	if (warning) {
+		tooltip = warning;
+	} else if (isRoutingModel(model.id)) {
+		tooltip = `${t('tipContext')}: ${formatTokens(contextWindow)} · ${t('tipOutput')}: ${formatTokens(model.maxOutputTokens)}${model.requestMaxTokens ? '' : ` (${t('autoOutput')})`}`;
+	}
+	// Concrete models publish no tooltip: the model card renders it as the
+	// description block, and descriptions are intentionally not shown.
 
 	const info: ModelPickerChatInformation = {
 		id: publishedId,
 		name: model.name,
 		family: MODEL_FAMILY,
 		version: MODEL_VERSION,
-		detail: isAlias ? `${detailText} · ${t('aliasDetail')}` : detailText,		// Copilot renders the MarkdownString, but the public type still declares a string.
-		tooltip: tooltip as unknown as string,
+		detail: isAlias ? `${detailText} · ${t('aliasDetail')}` : detailText,
+		// The host renders Markdown from a plain string; a MarkdownString object breaks the model card.
+		tooltip,
 		statusIcon: warning ? new vscode.ThemeIcon('warning') : undefined,
 		maxInputTokens: model.maxInputTokens,
 		maxOutputTokens: model.maxOutputTokens,
@@ -346,7 +382,15 @@ export function toChatInfo(
 			imageInput: model.vision,
 		},
 		// Only routing models choose a model per request, so objective applies to them.
-		...(isRoutingModel(model.id) && !warning ? { configurationSchema: buildObjectiveSchema() } : {}),
+		...(isRoutingModel(model.id) && !warning
+			? {
+					configurationSchema: buildObjectiveSchema(
+						model.metadata && typeof model.metadata.objective === 'string'
+							? model.metadata.objective
+							: undefined,
+					),
+				}
+			: {}),
 		...(warning || (promptPrice <= 0 && completionPrice <= 0)
 			? {}
 			: {
@@ -364,13 +408,4 @@ export function toChatInfo(
 	};
 
 	return info;
-}
-
-function truncateText(text: string, max: number): string {
-	const value = String(text || '').replace(/\s+/g, ' ').trim();
-	return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
-}
-
-function makeTooltip(text: string): vscode.MarkdownString | string {
-	return typeof vscode.MarkdownString === 'function' ? new vscode.MarkdownString(text) : text;
 }

@@ -105,8 +105,8 @@ const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 	});
 
 	// Add the first catalog entry.
-	const pickById = id => items => items.find(item => item.label === id);
-	quickPickResponse = pickById('qwen/qwen4-max');
+	assert.ok(commands.has('alltokens.setRoutingObjective'), 'setRoutingObjective command registered');
+	const pickById = id => items => items.find(item => item.label === id);	quickPickResponse = pickById('qwen/qwen4-max');
 	await commands.get('alltokens.addModel')();
 	assert.strictEqual(settings.models.length, 1);
 	assert.strictEqual(settings.models[0].id, 'qwen/qwen4-max');
@@ -139,6 +139,16 @@ const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 	quickPickResponse = items => [items[0]];
 	await commands.get('alltokens.removeModel')();
 	assert.strictEqual(settings.models.length, 0);
+
+	// The objective command writes the routing metadata and can clear it again.
+	quickPickResponse = items => items.find(item => item.label === 'Medium');
+	await commands.get('alltokens.setRoutingObjective')();
+	assert.strictEqual(settings.metadata.objective, 'fastest');
+	assert.deepStrictEqual(Object.keys(settings.metadata), ['objective'], 'other metadata keys are not invented');
+
+	quickPickResponse = items => items.find(item => item.label === 'As configured');
+	await commands.get('alltokens.setRoutingObjective')();
+	assert.ok(!('objective' in settings.metadata), '"as configured" clears the objective');
 
 	console.log('commands.cjs: OK');
 	console.log('messages:', messages);

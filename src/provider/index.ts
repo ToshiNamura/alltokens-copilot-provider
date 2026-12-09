@@ -12,6 +12,7 @@ import {
 	getSubagentToolsMode,
 	getTimeoutMs,
 	updateConfiguredModels,
+	updateRoutingObjective,
 } from '../config';
 import { DEFAULT_CHARS_PER_TOKEN } from '../consts';
 import { errorMessage } from '../json';
@@ -33,6 +34,7 @@ import {
 	type ResponseOptionsWithConfiguration,
 } from './models';
 import { streamChatResponse } from './stream';
+import { ROUTING_OBJECTIVES } from '../routing';
 import { countRequestChars, estimateTokens, extractText, updateCharsPerToken } from './tokens';
 
 export type { ModelPickerChatInformation } from './models';
@@ -97,6 +99,12 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				meta: this.catalogCache.get(alias.model.id),
 			}, alias.id));
 		}
+		// Helps diagnose why a host does not render the per-model configuration panel.
+		const withSchema = infos.filter(info => info.configurationSchema).length;
+		logger.info(`Publishing ${infos.length} model(s), ${withSchema} with a configuration schema`);
+		logger.debug(
+			`Published entries: ${infos.map(info => `${info.id} | ${info.detail ?? ''}`).join(' ; ')}`,
+		);
 		return infos;
 	}
 
@@ -301,6 +309,31 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			logger.error(`Connection test failed: ${errorMessage(error)}`);
 			vscode.window.showErrorMessage(t('testFailed', errorMessage(error)));
 		}
+	}
+
+	async setRoutingObjective(): Promise<void> {
+		const current = getRoutingMetadata().objective;
+		const choices = [
+			{ label: t('objective.auto'), description: t('objective.auto.desc'), value: undefined as string | undefined },
+			...ROUTING_OBJECTIVES.map(objective => ({
+				label: t(`objective.${objective}`),
+				description: t(`objective.${objective}.desc`),
+				value: objective as string | undefined,
+			})),
+		];
+		const picked = await vscode.window.showQuickPick(
+			choices.map(choice => ({
+				...choice,
+				description: choice.value === current ? `${choice.description} ✓` : choice.description,
+			})),
+			{ title: t('objective.pickTitle'), placeHolder: t('objective.pickPlaceholder') },
+		);
+		if (!picked) {
+			return;
+		}
+		await updateRoutingObjective(picked.value);
+		this.refresh();
+		vscode.window.showInformationMessage(t('objective.set', picked.label));
 	}
 
 	/** Refreshes catalog metadata used by the picker; returns whether it changed. */

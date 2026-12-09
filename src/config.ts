@@ -27,7 +27,8 @@ export function getMaxOutputTokens(): number {
 	return value > 0 ? Math.floor(value) : 0;
 }
 
-/** Explicit short id -> configured model id map from `alltokens.modelAliases`. */export function getModelAliases(): Record<string, string> {
+/** Explicit short id -> configured model id map from `alltokens.modelAliases`. */
+export function getModelAliases(): Record<string, string> {
 	const value = getConfiguration().get<unknown>('modelAliases');
 	if (!value || typeof value !== 'object') {
 		return {};
@@ -63,9 +64,25 @@ export function getExposeModelAliases(): boolean {
 	return getConfiguration().get<unknown>('exposeModelAliases') === true;
 }
 
-/** Global routing metadata from `alltokens.metadata`; invalid values are dropped. */
+/**
+ * Global routing metadata from `alltokens.metadata`; invalid values are dropped.
+ */
 export function getRoutingMetadata(): RoutingMetadata {
 	return normalizeMetadata(getConfiguration().get<unknown>('metadata'));
+}
+
+/** Writes or clears `alltokens.metadata.objective`, keeping the other keys. */
+export async function updateRoutingObjective(objective: string | undefined): Promise<void> {
+	const current = getConfiguration().get<unknown>('metadata');
+	const base: Record<string, unknown> = current && typeof current === 'object' && !Array.isArray(current)
+		? { ...(current as Record<string, unknown>) }
+		: {};
+	if (objective) {
+		base.objective = objective;
+	} else {
+		delete base.objective;
+	}
+	await getConfiguration().update('metadata', base, vscode.ConfigurationTarget.Global);
 }
 
 /** Extra headers configured by the user; invalid entries are ignored. */

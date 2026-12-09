@@ -29,8 +29,9 @@ calling and agent mode intact.
   and instructions you already use stay exactly as they are.
 - **You choose the models.** Nothing is hard-coded: add or remove models from the
   live AllTokens catalog (`470+ models`) and the picker follows.
-- **Readable model entries.** Each model shows a catalog description, context and
-  output limits, tool/vision support, and the per-million price from the catalog.
+- **Readable model entries.** Each model shows its context and capability summary,
+  the per-million price in the local picker, and — for routing models — a routing
+  selector.
 - **Your key, your bill.** The API key is never written to `settings.json` — it is
   read from the environment, the Windows user environment, or VS Code
   SecretStorage.
@@ -48,10 +49,13 @@ several at once — an empty list is a valid state.
 
 The picker and its tooltip are built like the DeepSeek provider's entries:
 
-- `detail` — the catalog description (RU UI) or `context · tools` summary;
-- `tooltip` — model id, description, context/output limits, tools, vision and the
-  active endpoint;
-- `infoText.pricing` — input/output price per 1M tokens when the catalog provides it;
+- `detail` — one line: `context · tools` (or `context · auto-routing` for routers);
+- `tooltip` — context and output limits. Concrete models publish none, because the
+  card renders the tooltip as its description block; the catalog description is not
+  shown;
+- `infoText.pricing` — input/output price per 1M tokens when the catalog provides it.
+  The Copilot environment receives only the name and limits from a BYOK provider, so
+  the price is visible in the local picker only;
 - warning icon and "API key required" when no key is configured.
 
 ### Streaming, thinking and tools
@@ -94,10 +98,16 @@ exposes that choice through a `metadata` object, which the extension forwards as
 
 - A per-model `alltokens.models[].metadata` object overrides the global one field by
   field, so one entry can use `fastest` while the rest stay on `cheapest`.
-- Routing models also show an **AllTokens routing** selector in the model panel
-  (the same mechanism DeepSeek uses for reasoning effort): **As configured**,
-  **Cheapest**, **Fastest**, **Reliable**, **Balanced**. The choice applies to the
-  current session only; **As configured** keeps `alltokens.metadata`.
+- Routing models also show a **Thinking level** selector in the model panel (the
+  same `reasoningEffort` mechanism Copilot uses): **Low**, **Medium**, **High**,
+  **Max**. The choice applies to the current session only; without it the router
+  uses `alltokens.metadata`. The levels map to AllTokens objectives:
+  `low → cheapest`, `medium → fastest`, `high → balanced`, `max → reliable`.
+- **AllTokens: Set Thinking Level** changes the same value from the Command
+  Palette, for hosts that do not render a per-model panel for third-party vendors.
+  It writes `alltokens.metadata.objective` and leaves the other keys untouched.
+- The model card of a routing model shows `auto-routing`; concrete models show no
+  description, only the context/tools line and the price card.
 - The selector is published only for routing models: AllTokens accepts `metadata`
   on a concrete model but does not route it (verified: `openai/gpt-6-luna` with
   `objective: cheapest` still answers from `openai/gpt-6-luna`), so a control there
@@ -147,6 +157,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | **AllTokens: Set API Key** | Stores the key in VS Code SecretStorage. |
 | **AllTokens: Clear API Key** | Removes the stored key. |
 | **AllTokens: Test Connection** | Calls `GET /models` and reports the model count. |
+| **AllTokens: Set Thinking Level** | Picks Low, Medium, High, Max or "as configured" and writes the matching `alltokens.metadata.objective`. |
 | **AllTokens: Refresh Models** | Re-reads the catalog and re-publishes the picker entries. |
 | **AllTokens: Show Logs** | Opens the `AllTokens` output channel. |
 | **AllTokens: Open Guide** | Opens the walkthrough. |

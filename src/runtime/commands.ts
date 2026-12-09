@@ -12,6 +12,7 @@ export function registerCommands(context: vscode.ExtensionContext, provider: All
 		vscode.commands.registerCommand('alltokens.removeModel', () => provider.removeModel()),
 		vscode.commands.registerCommand('alltokens.refreshModels', () => provider.refreshModels()),
 		vscode.commands.registerCommand('alltokens.testConnection', () => provider.testConnection()),
+		vscode.commands.registerCommand('alltokens.setRoutingObjective', () => provider.setRoutingObjective()),
 		vscode.commands.registerCommand('alltokens.showLogs', () => logger.show()),
 		vscode.commands.registerCommand('alltokens.openGuide', openGuide),
 	);

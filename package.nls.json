@@ -7,6 +7,7 @@
 	"command.clearApiKey": "AllTokens: Clear API Key",
 	"command.refreshModels": "AllTokens: Refresh Models",
 	"command.testConnection": "AllTokens: Test Connection",
+	"command.setRoutingObjective": "AllTokens: Set Thinking Level",
 	"command.showLogs": "AllTokens: Show Logs",
 	"command.openGuide": "AllTokens: Open Guide",
 	"config.title": "AllTokens",

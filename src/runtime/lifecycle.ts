@@ -5,7 +5,10 @@ import { registerCommands } from './commands';
 import { registerProvider } from './provider';
 
 export function activate(context: vscode.ExtensionContext): void {
-	logger.info('AllTokens provider activating');
+	const version = String(
+		(context.extension as { packageJSON?: { version?: unknown } } | undefined)?.packageJSON?.version ?? 'unknown',
+	);
+	logger.info(`AllTokens provider activating, version=${version}`);
 	const provider = registerProvider(context);
 	registerCommands(context, provider);
 
