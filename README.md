@@ -6,13 +6,14 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/VS%20Code-%5E1.104-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code" />
-  <img src="https://img.shields.io/badge/version-0.4.0-0070F3?style=for-the-badge" alt="Version" />
+  <a href="https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider"><img src="https://img.shields.io/visual-studio-marketplace/v/toshinamura.alltokens-copilot-provider?style=for-the-badge&label=marketplace" alt="Marketplace version" /></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider"><img src="https://img.shields.io/visual-studio-marketplace/i/toshinamura.alltokens-copilot-provider?style=for-the-badge" alt="Installs" /></a>
   <img src="https://img.shields.io/badge/license-MIT-0070F3?style=for-the-badge" alt="License" />
 </p>
 
 <p align="center">
   English |
-  <a href="README.ru.md">Русский</a>
+  <a href="https://github.com/ToshiNamura/alltokens-copilot-provider/blob/main/README.ru.md">Русский</a>
 </p>
 
 **Pick AllTokens models from the Copilot Chat model picker — and keep everything Copilot already gives you.**
@@ -75,15 +76,25 @@ to English.
 
 ## Installation
 
+Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider):
+open **Extensions** (`Ctrl+Shift+X`), search for **AllTokens Copilot Provider** and
+click **Install**, or run:
+
+```powershell
+code --install-extension toshinamura.alltokens-copilot-provider
+```
+
+### From source
+
 ```powershell
 npm ci
 npm run package
 code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 ```
 
-Building from source needs Node.js 22 or newer. Reload the window
-(`Developer: Reload Window`). The extension is installed locally and is not
-code-signed, so VS Code may ask you to confirm the publisher.
+Building needs Node.js 22 or newer. After a side-loaded VSIX, reload the window
+(`Developer: Reload Window`): local builds are not code-signed, so VS Code may ask
+you to confirm the publisher.
 
 ## Quick start
 
@@ -158,7 +169,8 @@ vscode.proposed...d.ts  local typings for the thinking and data response parts
 ## Publishing
 
 The extension is published to the Visual Studio Marketplace under the
-`toshinamura` publisher.
+`toshinamura` publisher:
+https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider
 
 One-time setup:
 

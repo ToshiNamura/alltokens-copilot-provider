@@ -4,6 +4,17 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- READMEs point to the published extension
+  (`toshinamura.alltokens-copilot-provider`): Marketplace installation is now the
+  primary path, source builds are secondary, and Marketplace version/install
+  badges replace the static version badge.
+- Relative README links were replaced with absolute GitHub URLs so the language
+  switch and banner resolve on the Marketplace page.
+
 ## [0.4.0] - 2026-12-09
 
 ### Changed

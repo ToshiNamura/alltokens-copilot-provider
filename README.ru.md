@@ -6,12 +6,13 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/VS%20Code-%5E1.104-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code" />
-  <img src="https://img.shields.io/badge/version-0.4.0-0070F3?style=for-the-badge" alt="Версия" />
+  <a href="https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider"><img src="https://img.shields.io/visual-studio-marketplace/v/toshinamura.alltokens-copilot-provider?style=for-the-badge&label=marketplace" alt="Версия в Marketplace" /></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider"><img src="https://img.shields.io/visual-studio-marketplace/i/toshinamura.alltokens-copilot-provider?style=for-the-badge" alt="Установки" /></a>
   <img src="https://img.shields.io/badge/license-MIT-0070F3?style=for-the-badge" alt="Лицензия" />
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="https://github.com/ToshiNamura/alltokens-copilot-provider/blob/main/README.md">English</a> |
   Русский
 </p>
 
@@ -73,14 +74,24 @@ Tool calling передаётся как есть, поэтому работае
 
 ## Установка
 
+Установите из [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider):
+откройте **Extensions** (`Ctrl+Shift+X`), найдите **AllTokens Copilot Provider** и
+нажмите **Install**, либо выполните:
+
+```powershell
+code --install-extension toshinamura.alltokens-copilot-provider
+```
+
+### Из исходников
+
 ```powershell
 npm ci
 npm run package
 code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 ```
 
-Для сборки нужен Node.js 22 или новее. Затем перезагрузите окно
-(`Developer: Reload Window`). Расширение устанавливается локально и не подписано,
+Для сборки нужен Node.js 22 или новее. После установки локального VSIX
+перезагрузите окно (`Developer: Reload Window`): локальная сборка не подписана,
 поэтому VS Code может попросить подтвердить издателя.
 
 ## Быстрый старт
@@ -154,7 +165,8 @@ vscode.proposed...d.ts  локальные типы для thinking- и data-ч�
 
 ## Публикация
 
-Расширение публикуется в Visual Studio Marketplace под издателем `toshinamura`.
+Расширение публикуется в Visual Studio Marketplace под издателем `toshinamura`:
+https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider
 
 Разовая настройка:
 
