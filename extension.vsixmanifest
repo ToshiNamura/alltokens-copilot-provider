@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
 	<Metadata>
-		<Identity Language="en-US" Id="alltokens-copilot-provider" Version="0.3.0" Publisher="local" />
+		<Identity Language="en-US" Id="alltokens-copilot-provider" Version="0.3.1" Publisher="local" />
 		<DisplayName>AllTokens Copilot Provider</DisplayName>
 		<Description xml:space="preserve">OpenAI-compatible language model provider for AllTokens: add models from the catalog and use them in Copilot Chat with streaming and tool calling.</Description>
 		<Tags>alltokens,openai,chat,language-models,byok</Tags>
@@ -24,3 +24,4 @@
 		<Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/resources/icon.png" Addressable="true" />
 	</Assets>
 </PackageManifest>
+

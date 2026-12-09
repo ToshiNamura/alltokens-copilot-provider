@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "AllTokens Copilot Provider",
 	"description": "OpenAI-compatible language model provider for AllTokens: add models from the catalog and use them in Copilot Chat.",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"publisher": "local",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -15,7 +15,7 @@
 	},
 	"homepage": "https://github.com/ToshiNamura/alltokens-copilot-provider#readme",
 	"galleryBanner": {
-		"color": "#1E1B4B",
+		"color": "#020618",
 		"theme": "dark"
 	},
 	"engines": {
@@ -193,3 +193,4 @@
 		}
 	}
 }
+

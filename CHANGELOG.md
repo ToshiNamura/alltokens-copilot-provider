@@ -4,6 +4,15 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-09
+
+### Changed
+
+- Icon and banner restyled to the AllTokens brand: the "A" mark from the
+  AllTokens logo, `#0070F3` / `#00A5EF` palette, deep navy `#020618` background
+  and Geist-like typography instead of the C/C++ badge look.
+- `galleryBanner` colour updated to the brand navy.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

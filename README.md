@@ -4,7 +4,7 @@
 
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.104-007ACC?logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0-7c3aed.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.1-0070f3.svg)](CHANGELOG.md)
 
 Bring **AllTokens** models into GitHub Copilot Chat. The extension registers a
 language model provider through the public `LanguageModelChatProvider` API and
@@ -15,16 +15,16 @@ live catalog, so the picker stays clean and nothing breaks when the catalog move
 
 ## Features
 
-- **Add models from the live catalog** — search by id, name, or capability
+- **Add models from the live catalog** вЂ” search by id, name, or capability
   (tools / vision) and the extension stores the model with its real context and
   output limits.
-- **Remove models** — multi-select cleanup, back to an empty list if you want.
+- **Remove models** вЂ” multi-select cleanup, back to an empty list if you want.
 - **Streaming** responses with thinking parts and token-usage reporting.
 - **Tool calling** passed through end-to-end, so models work in agent mode.
-- **No API key in settings required** — `ALLTOKENS_API_KEY` from the environment
+- **No API key in settings required** вЂ” `ALLTOKENS_API_KEY` from the environment
   (including the Windows user environment, read through `HKCU\Environment`),
   SecretStorage, or a fallback setting.
-- **Walkthrough** — *AllTokens: Open Guide* (`Get started with AllTokens`).
+- **Walkthrough** вЂ” *AllTokens: Open Guide* (`Get started with AllTokens`).
 
 ## Installation
 
@@ -32,7 +32,7 @@ Build the `.vsix` and install it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
-code --install-extension dist/alltokens-copilot-provider-0.3.0.vsix --force
+code --install-extension dist/alltokens-copilot-provider-0.3.1.vsix --force
 ```
 
 Then reload the window (`Developer: Reload Window`).
@@ -42,8 +42,8 @@ Then reload the window (`Developer: Reload Window`).
 
 ## Quick start
 
-1. **AllTokens: Set API Key** — or set `ALLTOKENS_API_KEY`.
-2. **AllTokens: Add Model** — pick a model, e.g. `meta/muse-ember-1.1:free`.
+1. **AllTokens: Set API Key** вЂ” or set `ALLTOKENS_API_KEY`.
+2. **AllTokens: Add Model** вЂ” pick a model, e.g. `meta/muse-ember-1.1:free`.
 3. Open **Chat** and choose the model under **AllTokens**.
 
 Prefer the guided tour: **AllTokens: Open Guide**.
@@ -111,3 +111,4 @@ build.ps1               packages the .vsix
 ## License
 
 [MIT](LICENSE)
+
