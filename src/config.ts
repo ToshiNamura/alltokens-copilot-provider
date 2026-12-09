@@ -1,6 +1,7 @@
 import vscode from 'vscode';
 import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS } from './consts';
 import type { SubagentToolMode } from './provider/convert';
+import { normalizeMetadata, type RoutingMetadata } from './routing';
 import type { StoredModel } from './types';
 
 export function getConfiguration(): vscode.WorkspaceConfiguration {
@@ -26,8 +27,7 @@ export function getMaxOutputTokens(): number {
 	return value > 0 ? Math.floor(value) : 0;
 }
 
-/** Explicit short id -> configured model id map from `alltokens.modelAliases`. */
-export function getModelAliases(): Record<string, string> {
+/** Explicit short id -> configured model id map from `alltokens.modelAliases`. */export function getModelAliases(): Record<string, string> {
 	const value = getConfiguration().get<unknown>('modelAliases');
 	if (!value || typeof value !== 'object') {
 		return {};
@@ -50,6 +50,11 @@ export function getModelAliases(): Record<string, string> {
  */
 export function getSubagentToolsMode(): SubagentToolMode {
 	return getConfiguration().get<unknown>('subagentTools') === 'hide' ? 'hide' : 'allow';
+}
+
+/** Global routing metadata from `alltokens.metadata`; invalid values are dropped. */
+export function getRoutingMetadata(): RoutingMetadata {
+	return normalizeMetadata(getConfiguration().get<unknown>('metadata'));
 }
 
 /** Extra headers configured by the user; invalid entries are ignored. */

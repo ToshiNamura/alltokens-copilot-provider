@@ -74,6 +74,31 @@ English and Russian (`package.nls.json` / `package.nls.ru.json`), including
 commands, settings and walkthrough pages. Unsupported display languages fall back
 to English.
 
+### AllTokens routing parameters
+
+Models such as `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code` and
+`alltokens/free` are routing models: they pick a concrete model per request. The
+[AllTokens parameter reference](https://docs.alltokens.ru/concepts/parameters/)
+exposes that choice through a `metadata` object, which the extension forwards as-is:
+
+```jsonc
+// settings.json
+"alltokens.metadata": {
+	"objective": "cheapest",              // cheapest | fastest | reliable | balanced
+	"allowed_models": ["openai/*"],        // whitelist the router may pick from
+	"blocked_models": ["google/*"],        // blacklist
+	"provider_policy": { }                 // passed to AllTokens unchanged
+}
+```
+
+- A per-model `alltokens.models[].metadata` object overrides the global one field by
+  field, so one entry can use `fastest` while the rest stay on `cheapest`.
+- Invalid values (an unknown `objective`, empty lists, a non-object
+  `provider_policy`) are dropped instead of being sent.
+- Unknown keys are forwarded, so new platform options work without a release.
+- Every request logs the model the router actually used:
+  `stream finished model=alltokens/auto routed=openai/gpt-5.4-mini via OpenAI finish=stop`.
+
 ## Installation
 
 Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider):
@@ -127,6 +152,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
 | `alltokens.subagentTools` | `allow` | `allow` forwards `task` and `search_code_subagent`, so delegation works. `hide` drops them when an agent definition keeps asking for a model id that does not exist. |
 | `alltokens.modelAliases` | `{}` | Extra model ids to publish, mapped to a configured id, for example `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
+| `alltokens.metadata` | `{}` | AllTokens routing metadata sent with every request: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |
 

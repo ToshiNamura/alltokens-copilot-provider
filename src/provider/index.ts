@@ -8,6 +8,7 @@ import {
 	getBaseUrl,
 	getConfiguredModels,
 	getRequestHeaders,
+	getRoutingMetadata,
 	getSubagentToolsMode,
 	getTimeoutMs,
 	updateConfiguredModels,
@@ -115,7 +116,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				name: modelInfo.name || modelInfo.id,
 				maxInputTokens: modelInfo.maxInputTokens,
 				contextWindow: modelInfo.maxInputTokens + modelInfo.maxOutputTokens,
-			});
+			}, undefined, getRoutingMetadata());
 		if (!model) {
 			throw new Error(`AllTokens model ${modelInfo.id} is not configured.`);
 		}
@@ -146,6 +147,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				tools: convertTools(options.tools, subagentTools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
+				metadata: model.metadata,
 			},
 			progress,
 			token,

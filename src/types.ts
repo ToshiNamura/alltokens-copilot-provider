@@ -16,6 +16,8 @@ export interface StoredModel {
 	description?: unknown;
 	inputPrice?: unknown;
 	outputPrice?: unknown;
+	/** Routing metadata for this model; merged over the global `alltokens.metadata`. */
+	metadata?: unknown;
 }
 
 /** A configured model after validation. */
@@ -32,6 +34,8 @@ export interface ConfiguredModel {
 	readonly description?: string;
 	readonly inputPrice?: number;
 	readonly outputPrice?: number;
+	/** AllTokens routing metadata sent with this model's requests. */
+	readonly metadata?: Record<string, unknown>;
 }
 
 export interface CatalogPricing {
@@ -158,4 +162,6 @@ export interface ChatCompletionRequest {
 	readonly tools?: readonly ApiTool[];
 	readonly temperature?: number;
 	readonly topP?: number;
+	/** AllTokens routing metadata (`objective`, model filters, provider policy). */
+	readonly metadata?: Record<string, unknown>;
 }

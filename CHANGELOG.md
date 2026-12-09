@@ -4,6 +4,28 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- AllTokens routing parameters from
+  https://docs.alltokens.ru/concepts/parameters/: `metadata.objective`
+  (`cheapest`, `fastest`, `reliable`, `balanced`), `metadata.allowed_models`,
+  `metadata.blocked_models` and `metadata.provider_policy` are now sent with
+  every chat request.
+- `alltokens.metadata` sets routing for all models; `alltokens.models[].metadata`
+  overrides it per model. Invalid values are dropped, unknown keys are forwarded.
+- The request log now names the model the router actually used:
+  `stream finished model=alltokens/auto routed=openai/gpt-5.4-mini via OpenAI`.
+- Live-verified against the API: `objective: cheapest` routed to
+  `google/gemini-4-hydrogen`, `allowed_models: ["openai/*"]` and
+  `blocked_models: ["google/*"]` both routed to `openai/gpt-5.4-mini`.
+
+### Fixed
+
+- CI: `test/models.cjs` no longer needs `ALLTOKENS_API_KEY`, because it sets a
+  test key itself. The v0.4.4 workflow failed on the runner without one.
+
 ## [0.4.4] - 2026-12-09
 
 ### Fixed

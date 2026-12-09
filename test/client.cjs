@@ -198,6 +198,7 @@ async function main() {
 	assert.strictEqual(body.max_tokens, 1000);
 	assert.strictEqual(body.tool_choice, 'auto');
 	assert.strictEqual(body.temperature, 0.2);
+	assert.ok(!('metadata' in body), 'metadata is omitted when nothing is configured');
 
 	assert.deepStrictEqual(thinking, ['thinking...']);
 	assert.deepStrictEqual(content, ['Hello ']);
@@ -277,6 +278,25 @@ async function main() {
 		),
 		error => error.message.includes('AllTokens stream error') && error.message.includes('529 overloaded'),
 	);
+
+	// ---- routing metadata is forwarded and the real routed model is logged ----
+	global.fetch = async (_url, init) => {
+		chatRequest = { url: _url, init };
+		return sseResponse([
+			{ model: 'openai/gpt-6.2-sol', provider: 'OpenAI', choices: [{ delta: { content: 'OK' }, finish_reason: 'stop' }] },
+		]);
+	};
+	await client.streamChatCompletion(
+		{
+			model: 'alltokens/auto',
+			messages: [{ role: 'user', content: 'hi' }],
+			metadata: { objective: 'cheapest', allowed_models: ['openai/*'] },
+		},
+		{ onContent: () => { }, onThinking: () => { }, onToolCall: () => { } },
+		token,
+	);
+	const metaBody = JSON.parse(chatRequest.init.body);
+	assert.deepStrictEqual(metaBody.metadata, { objective: 'cheapest', allowed_models: ['openai/*'] });
 
 	// ---- HTTP failure ----
 	global.fetch = async () => ({

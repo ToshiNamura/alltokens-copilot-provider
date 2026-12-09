@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.4.4",
+	"version": "0.5.0",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -187,6 +187,48 @@
 					},
 					"markdownDescription": "%config.modelAliases%"
 				},
+				"alltokens.metadata": {
+					"type": "object",
+					"default": {},
+					"markdownDescription": "%config.metadata%",
+					"properties": {
+						"objective": {
+							"type": "string",
+							"enum": [
+								"cheapest",
+								"fastest",
+								"reliable",
+								"balanced"
+							],
+							"markdownEnumDescriptions": [
+								"%config.metadata.objective.cheapest%",
+								"%config.metadata.objective.fastest%",
+								"%config.metadata.objective.reliable%",
+								"%config.metadata.objective.balanced%"
+							],
+							"description": "%config.metadata.objective%"
+						},
+						"allowed_models": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "%config.metadata.allowed_models%"
+						},
+						"blocked_models": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "%config.metadata.blocked_models%"
+						},
+						"provider_policy": {
+							"type": "object",
+							"description": "%config.metadata.provider_policy%"
+						}
+					},
+					"additionalProperties": true
+				},
 				"alltokens.requestHeaders": {
 					"type": "object",
 					"default": {},
@@ -235,6 +277,11 @@
 								"type": "boolean",
 								"default": false,
 								"description": "%config.models.vision%"
+							},
+							"metadata": {
+								"type": "object",
+								"description": "%config.models.metadata%",
+								"additionalProperties": true
 							}
 						}
 					}

@@ -72,6 +72,32 @@ Tool calling передаётся как есть, поэтому работае
 Английский и русский (`package.nls.json` / `package.nls.ru.json`), включая
 команды, настройки и страницы гайда. Для остальных языков интерфейса — английский.
 
+### Параметры маршрутизации AllTokens
+
+Модели `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code` и
+`alltokens/free` — routing-модели: они выбирают конкретную модель под запрос.
+[Справочник параметров AllTokens](https://docs.alltokens.ru/concepts/parameters/)
+управляет этим выбором через объект `metadata`, который расширение передаёт как есть:
+
+```jsonc
+// settings.json
+"alltokens.metadata": {
+	"objective": "cheapest",              // cheapest | fastest | reliable | balanced
+	"allowed_models": ["openai/*"],        // белый список для роутера
+	"blocked_models": ["google/*"],        // чёрный список
+	"provider_policy": { }                 // передаётся в AllTokens без изменений
+}
+```
+
+- `alltokens.models[].metadata` у конкретной модели перекрывает глобальный объект
+  по полям: одна запись может работать с `fastest`, остальные — с `cheapest`.
+- Некорректные значения (неизвестный `objective`, пустые списки, `provider_policy`
+  не объект) отбрасываются, а не отправляются.
+- Неизвестные ключи передаются, поэтому новые параметры платформы работают без
+  обновления расширения.
+- Каждый запрос пишет в журнал фактически выбранную модель:
+  `stream finished model=alltokens/auto routed=openai/gpt-5.4-mini via OpenAI finish=stop`.
+
 ## Установка
 
 Установите из [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=toshinamura.alltokens-copilot-provider):
@@ -125,6 +151,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` для всех моделей. `0` — лимит не передаётся, объём ответа определяет модель. |
 | `alltokens.subagentTools` | `allow` | `allow` передаёт `task` и `search_code_subagent`, делегирование работает. `hide` убирает их, если определение агента просит несуществующий id модели. |
 | `alltokens.modelAliases` | `{}` | Дополнительные id моделей для публикации, сопоставленные с настроенным id, например `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
+| `alltokens.metadata` | `{}` | Метаданные маршрутизации AllTokens для каждого запроса: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. |
 | `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
 

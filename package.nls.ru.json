@@ -34,5 +34,15 @@
 	"walkthrough.addModel.title": "Добавьте модель из каталога",
 	"walkthrough.addModel.description": "Поиск по живому каталогу AllTokens: id, название, возможности.\n[Добавить модель](command:alltokens.addModel)",
 	"walkthrough.useModel.title": "Общайтесь с моделью",
-	"walkthrough.useModel.description": "Откройте список моделей в чате и выберите модель в группе **AllTokens**."
+	"walkthrough.useModel.description": "Откройте список моделей в чате и выберите модель в группе **AllTokens**.",
+	"config.metadata": "Метаданные маршрутизации AllTokens, передаются в поле `metadata` каждого запроса: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. Неизвестные ключи передаются как есть. Полезнее всего с routing-моделями вроде `alltokens/auto`; см. https://docs.alltokens.ru/concepts/parameters/.",
+	"config.metadata.objective": "Приоритет, по которому AllTokens выбирает модель.",
+	"config.metadata.objective.cheapest": "Предпочитать самую дешёвую подходящую модель.",
+	"config.metadata.objective.fastest": "Предпочитать модель с минимальной задержкой.",
+	"config.metadata.objective.reliable": "Предпочитать модель с самой стабильной доступностью.",
+	"config.metadata.objective.balanced": "Баланс цены, скорости и надёжности.",
+	"config.metadata.allowed_models": "Белый список моделей, из которых может выбирать роутер, например `[\"openai/*\", \"anthropic/*\"]`.",
+	"config.metadata.blocked_models": "Чёрный список моделей, которые роутер не должен выбирать.",
+	"config.metadata.provider_policy": "Объект управления провайдерами, передаётся в AllTokens без изменений (см. документацию AllTokens).",
+	"config.models.metadata": "Метаданные маршрутизации только для этой модели. Перекрывают `alltokens.metadata`, например `objective` или фильтры моделей."
 }

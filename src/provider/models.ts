@@ -1,5 +1,5 @@
 import vscode from 'vscode';
-import { getConfiguredModels, getMaxOutputTokens, getModelAliases } from '../config';
+import { getConfiguredModels, getMaxOutputTokens, getModelAliases, getRoutingMetadata } from '../config';
 import {
 	DEFAULT_CONTEXT_WINDOW,
 	MAX_DERIVED_OUTPUT_TOKENS,
@@ -8,6 +8,7 @@ import {
 	MODEL_VERSION,
 } from '../consts';
 import { currentLocale, t } from '../i18n';
+import { isEmptyMetadata, mergeMetadata, normalizeMetadata, type RoutingMetadata } from '../routing';
 import type { CatalogEntry, ConfiguredModel, StoredModel } from '../types';
 
 /**
@@ -55,6 +56,7 @@ export function deriveMaxOutputTokens(contextWindow: number): number {
 export function normalizeModel(
 	raw: StoredModel | null | undefined,
 	outputLimit?: number,
+	globalMetadata?: RoutingMetadata,
 ): ConfiguredModel | undefined {
 	if (!raw || typeof raw.id !== 'string' || !raw.id.trim()) {
 		return undefined;
@@ -69,6 +71,10 @@ export function normalizeModel(
 	if (!maxInputTokens) {
 		maxInputTokens = Math.max(1024, (contextWindow ?? DEFAULT_CONTEXT_WINDOW) - maxOutputTokens);
 	}
+	const metadata = mergeMetadata(
+		globalMetadata ?? {},
+		normalizeMetadata(raw.metadata),
+	);
 
 	return {
 		id,
@@ -81,6 +87,7 @@ export function normalizeModel(
 		description: typeof raw.description === 'string' ? raw.description.trim() : undefined,
 		inputPrice: Number(raw.inputPrice) > 0 ? Number(raw.inputPrice) : undefined,
 		outputPrice: Number(raw.outputPrice) > 0 ? Number(raw.outputPrice) : undefined,
+		...(isEmptyMetadata(metadata) ? {} : { metadata }),
 	};
 }
 
@@ -89,8 +96,9 @@ export function getModels(): ConfiguredModel[] {
 	const seen = new Set<string>();
 	const models: ConfiguredModel[] = [];
 	const outputLimit = getMaxOutputTokens();
+	const globalMetadata = getRoutingMetadata();
 	for (const raw of getConfiguredModels()) {
-		const model = normalizeModel(raw, outputLimit);
+		const model = normalizeModel(raw, outputLimit, globalMetadata);
 		if (!model || seen.has(model.id)) {
 			continue;
 		}

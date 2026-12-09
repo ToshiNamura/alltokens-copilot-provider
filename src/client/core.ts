@@ -22,6 +22,9 @@ interface PendingToolCall {
 
 interface StreamChunkWithError extends ApiStreamChunk {
 	readonly error?: unknown;
+	/** Actual model chosen by the AllTokens router, present in every chunk. */
+	readonly model?: string;
+	readonly provider?: string;
 }
 
 /**
@@ -44,6 +47,8 @@ export class AllTokensClient {
 		let sawUsage = false;
 		let finishReason: string | undefined;
 		let lastUsage: ApiUsage | undefined;
+		let routedModel: string | undefined;
+		let routedProvider: string | undefined;
 
 		// A model without an output limit can stream for minutes. The configured
 		// timeout is therefore an inactivity budget re-armed by every chunk: a slow but
@@ -74,6 +79,12 @@ export class AllTokensClient {
 			// ignoring it would end the answer silently.
 			if (payload.error) {
 				throw new Error(`AllTokens stream error: ${describeStreamError(payload.error)}`);
+			}
+			if (typeof payload.model === 'string' && payload.model) {
+				routedModel = payload.model;
+			}
+			if (typeof payload.provider === 'string' && payload.provider) {
+				routedProvider = payload.provider;
 			}
 			if (payload.usage) {
 				sawUsage = true;
@@ -155,7 +166,7 @@ export class AllTokensClient {
 			if (contentType.includes('application/json')) {
 				handleChunk(await response.json());
 				flushToolCalls();
-				logCompletion(request, finishReason, lastUsage);
+				logCompletion(request, finishReason, lastUsage, { model: routedModel, provider: routedProvider });
 				reportLengthLimit(finishReason, request.maxTokens);
 				return;
 			}
@@ -165,7 +176,7 @@ export class AllTokensClient {
 			if (!sawUsage) {
 				logger.info('No usage chunk received; token usage left to VS Code estimation');
 			}
-			logCompletion(request, finishReason, lastUsage);
+			logCompletion(request, finishReason, lastUsage, { model: routedModel, provider: routedProvider });
 			reportLengthLimit(finishReason, request.maxTokens);
 		} catch (error) {
 			if (token.isCancellationRequested) {
@@ -199,11 +210,17 @@ function logCompletion(
 	request: ChatCompletionRequest,
 	finishReason: string | undefined,
 	usage: ApiUsage | undefined,
+	routed?: { readonly model?: string; readonly provider?: string },
 ): void {
 	const tokens = usage && typeof usage.completion_tokens === 'number'
 		? `completion_tokens=${usage.completion_tokens}`
 		: 'completion_tokens=unknown';
-	logger.info(`stream finished model=${request.model} finish=${finishReason ?? 'unknown'} ${tokens}`);
+	const routedPart = routed && routed.model
+		? ` routed=${routed.model}${routed.provider ? ` via ${routed.provider}` : ''}`
+		: '';
+	logger.info(
+		`stream finished model=${request.model}${routedPart} finish=${finishReason ?? 'unknown'} ${tokens}`,
+	);
 }
 
 /** Explains a truncated answer instead of leaving the user guessing. */
@@ -253,6 +270,10 @@ function buildBody(request: ChatCompletionRequest): Record<string, unknown> {
 	}
 	if (typeof request.topP === 'number') {
 		body.top_p = request.topP;
+	}
+	// AllTokens routing controls: objective, model filters and provider policy.
+	if (request.metadata && Object.keys(request.metadata).length > 0) {
+		body.metadata = request.metadata;
 	}
 	return body;
 }

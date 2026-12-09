@@ -20,6 +20,9 @@ class EventEmitter { constructor() { this.event = () => new Disposable(); } fire
 const settings = {}; // models is undefined: default empty list
 const commands = new Map();
 
+// The chat-completion assertion below must not depend on the machine's credentials.
+process.env.ALLTOKENS_API_KEY = 'test-key';
+
 const vscodeStub = {
 	LanguageModelTextPart: TextPart,
 	LanguageModelToolCallPart: PassThrough,
@@ -71,6 +74,8 @@ const models = require(path.join(__dirname, '..', 'out', 'provider', 'models.js'
 const catalog = require(path.join(__dirname, '..', 'out', 'catalog.js'));
 const tokens = require(path.join(__dirname, '..', 'out', 'provider', 'tokens.js'));
 const convert = require(path.join(__dirname, '..', 'out', 'provider', 'convert.js'));
+const routing = require(path.join(__dirname, '..', 'out', 'routing.js'));
+const config = require(path.join(__dirname, '..', 'out', 'config.js'));
 const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
 
 (async () => {
@@ -185,6 +190,44 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(infos.some(info => info.id === 'claude-short'), 'alltokens.modelAliases adds ids');
 	delete settings.modelAliases;
 
+	// Routing metadata: global setting, per-model override, request field.
+	settings.metadata = { objective: 'cheapest', allowed_models: ['openai/*', ' anthropic/* '], bogus_objective: 'x' };
+	const routingModel = models.normalizeModel({ id: 'alltokens/auto', contextWindow: 200000 }, 0, config.getRoutingMetadata());
+	assert.deepStrictEqual(routingModel.metadata, {
+		objective: 'cheapest',
+		allowed_models: ['openai/*', 'anthropic/*'],
+		bogus_objective: 'x',
+	}, 'unknown metadata keys are forwarded, lists are trimmed');
+
+	const overridden = models.normalizeModel(
+		{ id: 'alltokens/auto', contextWindow: 200000, metadata: { objective: 'fastest', blocked_models: ['google/*'] } },
+		0,
+		config.getRoutingMetadata(),
+	);
+	assert.strictEqual(overridden.metadata.objective, 'fastest', 'a per-model objective wins');
+	assert.deepStrictEqual(overridden.metadata.allowed_models, ['openai/*', 'anthropic/*'], 'other global keys survive');
+	assert.deepStrictEqual(overridden.metadata.blocked_models, ['google/*']);
+
+	assert.deepStrictEqual(routing.normalizeMetadata({ objective: 'wrong', allowed_models: [], provider_policy: 'x' }), {},
+		'invalid routing values are dropped instead of sent');
+	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	chatBody = undefined;
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	await provider.provideLanguageModelChatResponse(
+		infos.find(info => info.id === 'alltokens/auto'),
+		[{ role: 1, content: [new TextPart('hi')] }],
+		{ tools: [] },
+		{ report: () => { } },
+		token,
+	);
+	assert.deepStrictEqual(chatBody.metadata, {
+		objective: 'cheapest',
+		allowed_models: ['openai/*', 'anthropic/*'],
+		bogus_objective: 'x',
+	}, 'the request carries alltokens.metadata');
+	assert.strictEqual(chatBody.model, 'alltokens/auto');
+	delete settings.metadata;
+
 	// Catalog entry -> stored model shape.
 	const mapped = catalog.mapCatalogEntry({
 		id: 'qwen/qwen4-max',
@@ -203,8 +246,8 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(items[0].description.includes('1.0M ctx'));
 	assert.ok(items[0].description.includes('tools'));
 
-	// Removing every configured model empties the picker again.
-	settings.models = models.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free']);
+	// Removing every configured model empties the picker and its aliases.
+	settings.models = models.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free', 'alltokens/auto']);
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos, []);
 
