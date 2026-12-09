@@ -60,6 +60,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		errorHttp429: 'Rate limit or quota exceeded. Try again later.',
 		errorHttpServer: 'The AllTokens API returned a server error. Check the logs and retry.',
 		errorOutputLimit: 'The response hit an output limit. Raise "AllTokens: Max Output Tokens" or clear it to let the model decide.',
+		errorTimeout: 'The model sent nothing for the whole timeout. Check the connection or raise "alltokens.requestTimeoutMs".',
 	},
 	ru: {
 		keyMissing: 'API-ключ AllTokens не настроен. Выполните «AllTokens: Задать API-ключ» или задайте ALLTOKENS_API_KEY.',
@@ -108,6 +109,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		errorHttp429: 'Превышен лимит запросов. Повторите попытку позже.',
 		errorHttpServer: 'Сервер AllTokens вернул ошибку. Проверьте журнал и повторите попытку.',
 		errorOutputLimit: 'Ответ уперся в лимит вывода. Увеличьте «AllTokens: Max Output Tokens» или очистите его, чтобы лимит определяла модель.',
+		errorTimeout: 'Модель не присылала данных дольше таймаута. Проверьте соединение или увеличьте `alltokens.requestTimeoutMs`.',
 	},
 };
 

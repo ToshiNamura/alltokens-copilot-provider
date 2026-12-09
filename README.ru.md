@@ -121,7 +121,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 |---|---|---|
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | Базовый URL OpenAI-совместимого API. |
 | `alltokens.models` | `[]` | Настроенные модели; управляются командами. |
-| `alltokens.requestTimeoutMs` | `180000` | Таймаут одного запроса. |
+| `alltokens.requestTimeoutMs` | `180000` | Таймаут бездействия: прерывает запрос, только если модель молчит дольше. Длинные стримы не обрезаются. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` для всех моделей. `0` — лимит не передаётся, объём ответа определяет модель. |
 | `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
@@ -136,6 +136,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | Нет цены или описания | Каталог их не вернул; выполните **AllTokens: Обновить модели**. |
 | Ответ обрывается на круглом числе | Задан лимит вывода: установите `alltokens.maxOutputTokens` в `0` (по умолчанию) и удалите `maxOutputTokens` из записи модели в `alltokens.models`. Тогда `max_tokens` не передаётся и объём ответа определяет модель. |
 | Запрос падает | Откройте **AllTokens: Показать логи** — там URL, статус и тело ответа. |
+| Ответ обрывается без ошибки | Теперь каждый запрос в журнале завершается строкой `stream finished ... finish=... completion_tokens=...`. `finish=length` — упёрлись в лимит, таймаут назовёт простой, а ошибка провайдера внутри потока больше не теряется. |
 
 ## Разработка
 

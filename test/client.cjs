@@ -64,6 +64,33 @@ function sseResponse(chunks) {
 	};
 }
 
+// A stream that keeps sending chunks slower than the timeout must finish:
+// the configured timeout is an inactivity budget, not a total duration cap.
+function pacedSseResponse(frameCount, delayMs) {
+	let index = 0;
+	return {
+		ok: true,
+		status: 200,
+		statusText: 'OK',
+		headers: { get: () => 'text/event-stream' },
+		body: {
+			getReader: () => ({
+				read: async () => {
+					if (index >= frameCount) {
+						return { done: true, value: undefined };
+					}
+					index += 1;
+					await new Promise(resolve => setTimeout(resolve, delayMs));
+					const frame = index === frameCount
+						? { choices: [{ delta: {}, finish_reason: 'stop' }] }
+						: { choices: [{ delta: { content: `${index} ` }, finish_reason: null }] };
+					return { done: false, value: new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`) };
+				},
+			}),
+		},
+	};
+}
+
 async function main() {
 	// ---- headers ----
 	const headers = buildRequestHeaders('secret', { 'X-Proxy': 'proxy-token', Authorization: 'Basic nope' });
@@ -193,6 +220,63 @@ async function main() {
 	const autoBody = JSON.parse(chatRequest.init.body);
 	assert.ok(!('max_tokens' in autoBody), 'max_tokens must be omitted when no limit is configured');
 	assert.strictEqual(autoBody.model, 'anthropic/claude-sonnet-5');
+
+	// ---- inactivity timeout, not a total-duration cap ----
+	const slowClient = new AllTokensClient({
+		baseUrl: 'https://api.example.test/v1',
+		apiKey: 'secret',
+		timeoutMs: 80,
+	});
+	global.fetch = async () => pacedSseResponse(6, 40);
+	const slowText = [];
+	await slowClient.streamChatCompletion(
+		{ model: 'anthropic/claude-haiku-5.5', messages: [{ role: 'user', content: 'hi' }] },
+		{ onContent: text => slowText.push(text), onThinking: () => { }, onToolCall: () => { } },
+		token,
+	);
+	assert.strictEqual(slowText.length, 5, 'a live stream lasting longer than the timeout must not be cut');
+
+	// ---- a stalled stream still fails with an actionable message ----
+	const stalledClient = new AllTokensClient({
+		baseUrl: 'https://api.example.test/v1',
+		apiKey: 'secret',
+		timeoutMs: 40,
+	});
+	global.fetch = async () => ({
+		ok: true,
+		status: 200,
+		statusText: 'OK',
+		headers: { get: () => 'text/event-stream' },
+		body: {
+			getReader: () => ({
+				read: () => new Promise((_resolve, reject) => {
+					setTimeout(() => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), 120);
+				}),
+			}),
+		},
+	});
+	await assert.rejects(
+		() => stalledClient.streamChatCompletion(
+			{ model: 'anthropic/claude-haiku-5.5', messages: [{ role: 'user', content: 'hi' }] },
+			{ onContent: () => { }, onThinking: () => { }, onToolCall: () => { } },
+			token,
+		),
+		error => error.message.includes('no data received for') && error.message.includes('requestTimeoutMs'),
+	);
+
+	// ---- an error frame inside the stream is surfaced, not silently dropped ----
+	global.fetch = async () => sseResponse([
+		{ choices: [{ delta: { content: 'partial' }, finish_reason: null }] },
+		{ error: { message: 'Provider returned 529 overloaded', code: 529 } },
+	]);
+	await assert.rejects(
+		() => client.streamChatCompletion(
+			{ model: 'anthropic/claude-haiku-5.5', messages: [{ role: 'user', content: 'hi' }] },
+			{ onContent: () => { }, onThinking: () => { }, onToolCall: () => { } },
+			token,
+		),
+		error => error.message.includes('AllTokens stream error') && error.message.includes('529 overloaded'),
+	);
 
 	// ---- HTTP failure ----
 	global.fetch = async () => ({

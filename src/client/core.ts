@@ -2,7 +2,7 @@ import vscode from 'vscode';
 import { errorMessage } from '../json';
 import { t } from '../i18n';
 import { logger } from '../logger';
-import type { ApiStreamChunk, ChatCompletionRequest, StreamCallbacks } from '../types';
+import type { ApiStreamChunk, ApiUsage, ChatCompletionRequest, StreamCallbacks } from '../types';
 import { createHttpError, isAbortError, readErrorBody } from './error';
 import { buildRequestHeaders } from './headers';
 
@@ -10,6 +10,7 @@ export interface AllTokensClientOptions {
 	readonly baseUrl: string;
 	readonly apiKey: string;
 	readonly headers?: Readonly<Record<string, string>>;
+	/** Inactivity budget: the request is aborted only when no data arrives for this long. */
 	readonly timeoutMs: number;
 }
 
@@ -17,6 +18,10 @@ interface PendingToolCall {
 	id: string;
 	name: string;
 	arguments: string;
+}
+
+interface StreamChunkWithError extends ApiStreamChunk {
+	readonly error?: unknown;
 }
 
 /**
@@ -33,11 +38,28 @@ export class AllTokensClient {
 	): Promise<void> {
 		const controller = new AbortController();
 		const cancelListener = token.onCancellationRequested(() => controller.abort());
-		const timer = setTimeout(() => controller.abort(), this.options.timeoutMs);
+		const idleTimeoutMs = this.options.timeoutMs;
 		const url = `${this.options.baseUrl}/chat/completions`;
 		const pendingToolCalls = new Map<number, PendingToolCall>();
 		let sawUsage = false;
 		let finishReason: string | undefined;
+		let lastUsage: ApiUsage | undefined;
+
+		// A model without an output limit can stream for minutes. The configured
+		// timeout is therefore an inactivity budget re-armed by every chunk: a slow but
+		// live answer is never cut, while a stalled connection still fails fast.
+		let idleTimer: ReturnType<typeof setTimeout> | undefined;
+		let timedOut = false;
+		const armIdleTimer = (): void => {
+			if (idleTimer) {
+				clearTimeout(idleTimer);
+			}
+			idleTimer = setTimeout(() => {
+				timedOut = true;
+				controller.abort();
+			}, idleTimeoutMs);
+		};
+		armIdleTimer();
 
 		logger.info(
 			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}`,
@@ -47,9 +69,15 @@ export class AllTokensClient {
 			if (!chunk || typeof chunk !== 'object') {
 				return;
 			}
-			const payload = chunk as ApiStreamChunk;
+			const payload = chunk as StreamChunkWithError;
+			// OpenAI-compatible providers report mid-stream failures in a data frame;
+			// ignoring it would end the answer silently.
+			if (payload.error) {
+				throw new Error(`AllTokens stream error: ${describeStreamError(payload.error)}`);
+			}
 			if (payload.usage) {
 				sawUsage = true;
+				lastUsage = payload.usage;
 				callbacks.onUsage?.(payload.usage);
 			}
 
@@ -60,6 +88,7 @@ export class AllTokensClient {
 			if (choice.finish_reason) {
 				finishReason = choice.finish_reason;
 			}
+
 			const delta = choice.delta ?? {};
 			const reasoning = typeof delta.reasoning_content === 'string'
 				? delta.reasoning_content
@@ -110,6 +139,9 @@ export class AllTokensClient {
 				if (token.isCancellationRequested) {
 					throw new vscode.CancellationError();
 				}
+				if (timedOut) {
+					throw createTimeoutError(idleTimeoutMs);
+				}
 				throw new Error(`AllTokens request failed: ${errorMessage(error)}`);
 			}
 
@@ -123,35 +155,82 @@ export class AllTokensClient {
 			if (contentType.includes('application/json')) {
 				handleChunk(await response.json());
 				flushToolCalls();
-				reportFinish(finishReason, request.maxTokens);
+				logCompletion(request, finishReason, lastUsage);
+				reportLengthLimit(finishReason, request.maxTokens);
 				return;
 			}
 
-			await consumeSse(response, handleChunk);
+			await consumeSse(response, handleChunk, armIdleTimer);
 			flushToolCalls();
 			if (!sawUsage) {
 				logger.info('No usage chunk received; token usage left to VS Code estimation');
 			}
-			reportFinish(finishReason, request.maxTokens);
+			logCompletion(request, finishReason, lastUsage);
+			reportLengthLimit(finishReason, request.maxTokens);
 		} catch (error) {
-			if (token.isCancellationRequested && isAbortError(error)) {
+			if (token.isCancellationRequested) {
+				// VS Code aborts the turn (reload, stop button, Copilot token failure).
+				logger.info(`Request cancelled by the host model=${request.model}`);
 				throw new vscode.CancellationError();
 			}
+			if (timedOut) {
+				throw createTimeoutError(idleTimeoutMs);
+			}
+			logger.error(`AllTokens request failed: ${errorMessage(error)}`);
 			throw error;
 		} finally {
-			clearTimeout(timer);
+			if (idleTimer) {
+				clearTimeout(idleTimer);
+			}
 			cancelListener.dispose();
 		}
 	}
 }
 
+function createTimeoutError(idleTimeoutMs: number): Error {
+	const seconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
+	const message = `AllTokens: no data received for ${seconds}s, request aborted. ${t('errorTimeout')}`;
+	logger.error(message);
+	return new Error(message);
+}
+
+/** Records how the answer ended so a stopped session can be diagnosed from the log. */
+function logCompletion(
+	request: ChatCompletionRequest,
+	finishReason: string | undefined,
+	usage: ApiUsage | undefined,
+): void {
+	const tokens = usage && typeof usage.completion_tokens === 'number'
+		? `completion_tokens=${usage.completion_tokens}`
+		: 'completion_tokens=unknown';
+	logger.info(`stream finished model=${request.model} finish=${finishReason ?? 'unknown'} ${tokens}`);
+}
+
 /** Explains a truncated answer instead of leaving the user guessing. */
-function reportFinish(finishReason: string | undefined, maxTokens: number | undefined): void {
+function reportLengthLimit(finishReason: string | undefined, maxTokens: number | undefined): void {
 	if (finishReason !== 'length') {
 		return;
 	}
 	const limit = maxTokens ? `max_tokens=${maxTokens}` : 'no explicit max_tokens';
 	logger.warn(`Response stopped at the output limit (${limit}): ${t('errorOutputLimit')}`);
+}
+
+function describeStreamError(error: unknown): string {
+	if (typeof error === 'string') {
+		return error;
+	}
+	if (error && typeof error === 'object') {
+		const candidate = error as { message?: unknown };
+		if (typeof candidate.message === 'string' && candidate.message.trim()) {
+			return candidate.message.trim();
+		}
+		try {
+			return JSON.stringify(error);
+		} catch {
+			return String(error);
+		}
+	}
+	return String(error);
 }
 
 function buildBody(request: ChatCompletionRequest): Record<string, unknown> {
@@ -181,6 +260,7 @@ function buildBody(request: ChatCompletionRequest): Record<string, unknown> {
 async function consumeSse(
 	response: Response,
 	handleChunk: (chunk: unknown) => void,
+	onActivity: () => void,
 ): Promise<void> {
 	if (!response.body) {
 		return;
@@ -193,6 +273,7 @@ async function consumeSse(
 		if (done) {
 			break;
 		}
+		onActivity();
 		buffer += decoder.decode(value, { stream: true });
 		let newlineIndex: number;
 		while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
@@ -211,6 +292,9 @@ async function consumeSse(
 			try {
 				handleChunk(JSON.parse(payloadText));
 			} catch (error) {
+				if (error instanceof Error && error.message.startsWith('AllTokens stream error:')) {
+					throw error;
+				}
 				logger.warn(`Skipped malformed SSE chunk: ${errorMessage(error)}`);
 			}
 		}

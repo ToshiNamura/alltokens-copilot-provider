@@ -123,7 +123,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 |---|---|---|
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | OpenAI-compatible API base URL. |
 | `alltokens.models` | `[]` | Configured models; managed by the add/remove commands. |
-| `alltokens.requestTimeoutMs` | `180000` | Per-request timeout. |
+| `alltokens.requestTimeoutMs` | `180000` | Inactivity timeout: aborts only when the model sends nothing for this long. Long streams are not cut. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |
@@ -138,6 +138,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | Price or description is missing | The catalog did not return it; run **AllTokens: Refresh Models**. |
 | Answer stops mid-sentence at a round number | An output limit is configured: set `alltokens.maxOutputTokens` to `0` (default) and remove `maxOutputTokens` from the model entry in `alltokens.models`. The extension then sends no `max_tokens` and the model decides. |
 | A request fails | Open **AllTokens: Show Logs** — it contains the URL, status and response body. |
+| The answer stops with no error | The log now ends each request with `stream finished ... finish=... completion_tokens=...`. `finish=length` means a limit was hit, a timeout names the idle gap, and an in-stream provider error is reported instead of being dropped. |
 
 ## Development
 

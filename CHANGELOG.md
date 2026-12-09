@@ -4,6 +4,29 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-09
+
+### Fixed
+
+- Long answers are no longer cut silently. `alltokens.requestTimeoutMs` was a
+  total budget for the whole stream, so a model generating for more than three
+  minutes (the default) was aborted mid-answer. It is now an inactivity timeout
+  that every chunk re-arms; verified against a 97-second, 35k-token stream with a
+  5-second budget.
+- Errors that OpenAI-compatible providers send inside the SSE stream are surfaced
+  instead of ending the answer without a message.
+- The abort path now always produces an actionable error: timed-out requests name
+  the idle gap and the setting to raise.
+
+### Added
+
+- Every request logs `stream finished model=... finish=... completion_tokens=...`,
+  so a stopped session can be diagnosed from **AllTokens: Show Logs**.
+- A request cancelled by the host (window reload, Stop button, failed Copilot
+  token) is logged as `Request cancelled by the host`.
+- `test/client.cjs` covers the inactivity timeout, a stalled stream and an
+  in-stream provider error.
+
 ## [0.4.1] - 2026-12-09
 
 ### Fixed
