@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.4.3",
+	"version": "0.4.4",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -168,16 +168,24 @@
 				},
 				"alltokens.subagentTools": {
 					"type": "string",
-					"default": "hide",
+					"default": "allow",
 					"enum": [
-						"hide",
-						"allow"
+						"allow",
+						"hide"
 					],
 					"markdownEnumDescriptions": [
-						"%config.subagentTools.hide%",
-						"%config.subagentTools.allow%"
+						"%config.subagentTools.allow%",
+						"%config.subagentTools.hide%"
 					],
 					"markdownDescription": "%config.subagentTools%"
+				},
+				"alltokens.modelAliases": {
+					"type": "object",
+					"default": {},
+					"additionalProperties": {
+						"type": "string"
+					},
+					"markdownDescription": "%config.modelAliases%"
 				},
 				"alltokens.requestHeaders": {
 					"type": "object",

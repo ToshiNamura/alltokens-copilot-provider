@@ -110,19 +110,18 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(tokens.updateCharsPerToken(4, 1000, 200) > 4, 'ratio must follow the API usage');
 	assert.strictEqual(tokens.updateCharsPerToken(4, 0, 1), 4, 'missing request data must not change the ratio');
 
-	// Subagent launchers are hidden by default: they always fail with a BYOK model
-	// ("400 The requested model is not supported") and the agent loops on them.
+	// Subagent launchers are forwarded by default (delegation works), and hidden on demand.
 	const offeredTools = [
 		{ name: 'powershell', description: 'Run a command', inputSchema: { type: 'object' } },
 		{ name: 'task', description: 'Launch a subagent', inputSchema: { type: 'object' } },
 		{ name: 'search_code_subagent', description: 'Search via subagent', inputSchema: { type: 'object' } },
 	];
-	const hiddenTools = convert.convertTools(offeredTools);
+	const allowedTools = convert.convertTools(offeredTools);
+	assert.strictEqual(allowedTools.length, 3, 'subagent launchers must be forwarded by default');
+	const hiddenTools = convert.convertTools(offeredTools, 'hide');
 	assert.deepStrictEqual(hiddenTools.map(tool => tool.function.name), ['powershell']);
 	assert.deepStrictEqual(convert.findSubagentTools(offeredTools), ['task', 'search_code_subagent']);
-	const allowedTools = convert.convertTools(offeredTools, 'allow');
-	assert.strictEqual(allowedTools.length, 3, '"allow" must forward every tool');
-	assert.deepStrictEqual(convert.convertTools([{ name: 'task', description: '' }]), undefined,
+	assert.deepStrictEqual(convert.convertTools([{ name: 'task', description: '' }], 'hide'), undefined,
 		'a tool list reduced to subagent launchers must be omitted');
 
 	// No configured output limit -> nothing is sent as max_tokens, the picker shows a derived budget.
@@ -145,10 +144,46 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	// Configured models are published, limits are derived.
 	settings.models = [model];
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
-	assert.strictEqual(infos.length, 1);
-	assert.strictEqual(infos[0].id, 'meta/muse-ember-1.1:free');
-	assert.strictEqual(infos[0].maxInputTokens, 992000);
-	assert.strictEqual(infos[0].maxOutputTokens, 8000);
+	const primary = infos.find(info => info.id === 'meta/muse-ember-1.1:free');
+	const alias = infos.find(info => info.id === 'muse-ember-1.1:free');
+	assert.ok(primary, 'the configured model is published');
+	assert.strictEqual(primary.maxInputTokens, 992000);
+	assert.strictEqual(primary.maxOutputTokens, 8000);
+	assert.strictEqual(primary.isUserSelectable, true);
+
+	// Agent definitions use the short id; it must resolve to the prefixed API id.
+	assert.ok(alias, 'a short alias is published for agent definitions');
+	assert.strictEqual(alias.isUserSelectable, false, 'aliases are not meant for manual picking');
+	assert.strictEqual(alias.maxInputTokens, primary.maxInputTokens);
+	assert.strictEqual(models.shortModelId('openai/gpt-6-luna'), 'gpt-6-luna');
+	assert.strictEqual(models.findModel(models.buildModelIndex(), 'muse-ember-1.1:free').id,
+		'meta/muse-ember-1.1:free');
+
+	// A request for the alias is sent to the API with the full catalog id.
+	let chatBody;
+	global.fetch = async (_url, init) => {
+		chatBody = JSON.parse(init.body);
+		return {
+			ok: true,
+			status: 200,
+			headers: { get: () => 'application/json' },
+			json: async () => ({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }),
+		};
+	};
+	await provider.provideLanguageModelChatResponse(
+		alias,
+		[{ role: 1, content: [new TextPart('hi')] }],
+		{ tools: [] },
+		{ report: () => { } },
+		token,
+	);
+	assert.strictEqual(chatBody.model, 'meta/muse-ember-1.1:free', 'the API must receive the prefixed id');
+
+	// Explicit aliases from the setting are published too.
+	settings.modelAliases = { 'claude-short': 'meta/muse-ember-1.1:free' };
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	assert.ok(infos.some(info => info.id === 'claude-short'), 'alltokens.modelAliases adds ids');
+	delete settings.modelAliases;
 
 	// Catalog entry -> stored model shape.
 	const mapped = catalog.mapCatalogEntry({

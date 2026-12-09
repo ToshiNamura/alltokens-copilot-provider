@@ -20,8 +20,9 @@ import type { CatalogEntry, StoredModel } from '../types';
 import { convertMessages, convertTools, findSubagentTools } from './convert';
 import {
 	addModelToList,
+	buildModelIndex,
 	catalogQuickPickItems,
-	getModels,
+	findModel,
 	normalizeModel,
 	removeModelsFromList,
 	toChatInfo,
@@ -80,10 +81,20 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		const hasApiKey = Boolean(apiKey);
 		const baseUrl = getBaseUrl();
 		const context: ChatInfoContext = { hasApiKey, baseUrl };
-		return getModels().map(model => toChatInfo(model, {
+		const index = buildModelIndex();
+		const infos = index.models.map(model => toChatInfo(model, {
 			...context,
 			meta: this.catalogCache.get(model.id),
 		}));
+		// Short aliases let agent definitions use `gpt-6-luna` instead of the
+		// prefixed catalog id; without them the host answers "model is not supported".
+		for (const alias of index.aliases) {
+			infos.push(toChatInfo(alias.model, {
+				...context,
+				meta: this.catalogCache.get(alias.model.id),
+			}, alias.id));
+		}
+		return infos;
 	}
 
 	async provideLanguageModelChatResponse(
@@ -98,7 +109,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			throw new Error(t('keyMissing'));
 		}
 
-		const model = getModels().find(item => item.id === modelInfo.id)
+		const model = findModel(buildModelIndex(), modelInfo.id)
 			?? normalizeModel({
 				id: modelInfo.id,
 				name: modelInfo.name || modelInfo.id,

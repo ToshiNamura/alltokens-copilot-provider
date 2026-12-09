@@ -1,5 +1,5 @@
 import vscode from 'vscode';
-import { getConfiguredModels, getMaxOutputTokens } from '../config';
+import { getConfiguredModels, getMaxOutputTokens, getModelAliases } from '../config';
 import {
 	DEFAULT_CONTEXT_WINDOW,
 	MAX_DERIVED_OUTPUT_TOKENS,
@@ -100,6 +100,62 @@ export function getModels(): ConfiguredModel[] {
 	return models;
 }
 
+/** Short id an agent definition may use instead of the full catalog id. */
+export function shortModelId(id: string): string {
+	const slash = id.lastIndexOf('/');
+	return slash >= 0 && slash < id.length - 1 ? id.slice(slash + 1) : id;
+}
+
+export interface ModelAlias {
+	/** Id published to the picker, for example `gpt-6-luna`. */
+	readonly id: string;
+	/** Configured model the alias resolves to. */
+	readonly model: ConfiguredModel;
+}
+
+export interface ModelIndex {
+	readonly models: readonly ConfiguredModel[];
+	readonly aliases: readonly ModelAlias[];
+}
+
+/**
+ * Builds the published model list plus aliases.
+ *
+ * Agent definitions and custom agents reference models by a short id
+ * (`gpt-6-luna`), while the catalog id is prefixed (`openai/gpt-6-luna`). An
+ * unqualified id does not resolve and the host answers "The requested model is
+ * not supported", so each configured model also gets a short alias that maps back
+ * to the prefixed API id. `alltokens.modelAliases` adds explicit ones.
+ */
+export function buildModelIndex(): ModelIndex {
+	const models = getModels();
+	const taken = new Set(models.map(model => model.id));
+	const byId = new Map(models.map(model => [model.id, model]));
+	const aliases: ModelAlias[] = [];
+	const addAlias = (id: string, model: ConfiguredModel | undefined): void => {
+		if (!model || !id || taken.has(id)) {
+			return;
+		}
+		taken.add(id);
+		aliases.push({ id, model });
+	};
+
+	for (const model of models) {
+		addAlias(shortModelId(model.id), model);
+	}
+	for (const [id, targetId] of Object.entries(getModelAliases())) {
+		addAlias(id, byId.get(targetId));
+	}
+
+	return { models, aliases };
+}
+
+/** Resolves a published id, whether it is a model or an alias, to its model. */
+export function findModel(index: ModelIndex, id: string): ConfiguredModel | undefined {
+	return index.models.find(model => model.id === id)
+		?? index.aliases.find(alias => alias.id === id)?.model;
+}
+
 export function addModelToList<T extends { id: string }>(list: readonly T[], model: T | undefined): T[] {
 	if (!model || !model.id) {
 		return [...list];
@@ -144,13 +200,18 @@ export function catalogQuickPickItems(catalog: readonly CatalogEntry[]): Catalog
 		}));
 }
 
-export function toChatInfo(model: ConfiguredModel, context: ChatInfoContext): ModelPickerChatInformation {
+export function toChatInfo(
+	model: ConfiguredModel,
+	context: ChatInfoContext,
+	publishedId: string = model.id,
+): ModelPickerChatInformation {
 	const warning = context.hasApiKey ? undefined : t('keyWarning');
 	const meta = context.meta;
 	const rawDescription = String(model.description || (meta && meta.description) || '').trim();
 	// The AllTokens catalog describes models in Russian; show it only for the RU UI.
 	const description = currentLocale() === 'ru' ? rawDescription : '';
 	const contextWindow = model.maxInputTokens + model.maxOutputTokens;
+	const isAlias = publishedId !== model.id;
 
 	const detailText = warning
 		? t('keyRequiredDetail')
@@ -179,18 +240,19 @@ export function toChatInfo(model: ConfiguredModel, context: ChatInfoContext): Mo
 	const completionPrice = Number(model.outputPrice ?? (meta && meta.pricing && meta.pricing.completion) ?? 0);
 
 	const info: ModelPickerChatInformation = {
-		id: model.id,
+		id: publishedId,
 		name: model.name,
 		family: MODEL_FAMILY,
 		version: MODEL_VERSION,
-		detail: detailText,
+		detail: isAlias ? `${detailText} · ${t('aliasDetail')}` : detailText,
 		// Copilot renders the MarkdownString, but the public type still declares a string.
 		tooltip: tooltip as unknown as string,
 		statusIcon: warning ? new vscode.ThemeIcon('warning') : undefined,
 		maxInputTokens: model.maxInputTokens,
 		maxOutputTokens: model.maxOutputTokens,
 		isBYOK: true,
-		isUserSelectable: true,
+		// Aliases exist for agent definitions, not for manual picking.
+		isUserSelectable: !isAlias,
 		capabilities: {
 			toolCalling: model.toolCalling,
 			imageInput: model.vision,

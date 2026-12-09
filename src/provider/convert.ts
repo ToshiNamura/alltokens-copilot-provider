@@ -172,7 +172,7 @@ export function convertMessages(
 
 export function convertTools(
 	tools: readonly vscode.LanguageModelChatTool[] | undefined,
-	subagentTools: SubagentToolMode = 'hide',
+	subagentTools: SubagentToolMode = 'allow',
 ): ApiTool[] | undefined {
 	if (!Array.isArray(tools) || tools.length === 0) {
 		return undefined;

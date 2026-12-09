@@ -26,14 +26,30 @@ export function getMaxOutputTokens(): number {
 	return value > 0 ? Math.floor(value) : 0;
 }
 
+/** Explicit short id -> configured model id map from `alltokens.modelAliases`. */
+export function getModelAliases(): Record<string, string> {
+	const value = getConfiguration().get<unknown>('modelAliases');
+	if (!value || typeof value !== 'object') {
+		return {};
+	}
+	const aliases: Record<string, string> = {};
+	for (const [alias, target] of Object.entries(value)) {
+		if (alias.trim() && typeof target === 'string' && target.trim()) {
+			aliases[alias.trim()] = target.trim();
+		}
+	}
+	return aliases;
+}
+
 /**
  * Whether subagent launchers are forwarded to the model.
  *
- * They always fail with BYOK models ("400 The requested model is not supported")
- * and the agent can loop on them, so they are hidden unless explicitly allowed.
+ * Subagents work with this provider when the requested id is qualified; they are
+ * forwarded by default because delegation is useful, and `hide` is there for the
+ * cases where an agent definition keeps asking for an id that does not exist.
  */
 export function getSubagentToolsMode(): SubagentToolMode {
-	return getConfiguration().get<unknown>('subagentTools') === 'allow' ? 'allow' : 'hide';
+	return getConfiguration().get<unknown>('subagentTools') === 'hide' ? 'hide' : 'allow';
 }
 
 /** Extra headers configured by the user; invalid entries are ignored. */

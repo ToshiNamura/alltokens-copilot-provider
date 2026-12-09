@@ -123,7 +123,8 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | `alltokens.models` | `[]` | Настроенные модели; управляются командами. |
 | `alltokens.requestTimeoutMs` | `180000` | Таймаут бездействия: прерывает запрос, только если модель молчит дольше. Длинные стримы не обрезаются. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` для всех моделей. `0` — лимит не передаётся, объём ответа определяет модель. |
-| `alltokens.subagentTools` | `hide` | `hide` убирает `task` и `search_code_subagent` из списка инструментов: с BYOK-моделью они не работают. `allow` передаёт их без изменений. |
+| `alltokens.subagentTools` | `allow` | `allow` передаёт `task` и `search_code_subagent`, делегирование работает. `hide` убирает их, если определение агента просит несуществующий id модели. |
+| `alltokens.modelAliases` | `{}` | Дополнительные id моделей для публикации, сопоставленные с настроенным id, например `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
 | `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
 
@@ -138,7 +139,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | Ответ обрывается на круглом числе | Задан лимит вывода: установите `alltokens.maxOutputTokens` в `0` (по умолчанию) и удалите `maxOutputTokens` из записи модели в `alltokens.models`. Тогда `max_tokens` не передаётся и объём ответа определяет модель. |
 | Запрос падает | Откройте **AllTokens: Показать логи** — там URL, статус и тело ответа. |
 | Ответ обрывается без ошибки | Теперь каждый запрос в журнале завершается строкой `stream finished ... finish=... completion_tokens=...`. `finish=length` — упёрлись в лимит, таймаут назовёт простой, а ошибка провайдера внутри потока больше не теряется. |
-| Агент бесконечно повторяет один и тот же вызов | Инструменты субагентов (`task`, `search_code_subagent`) требуют модель, размещённую на GitHub, и с BYOK-моделью падают (`400 The requested model is not supported`), после чего агент может зациклиться. По умолчанию они скрыты: держите `alltokens.subagentTools` в `hide`, а для делегирования выбирайте модель Copilot. |
+| Агент бесконечно повторяет один и тот же вызов | Не резолвится id запрошенной модели. Определения агентов используют короткие id (`gpt-6-luna`), а в каталоге id с префиксом (`openai/gpt-6-luna`), поэтому каждая модель публикуется ещё и под коротким id. Если определение просит другое имя — добавьте его в `alltokens.modelAliases` или поставьте `alltokens.subagentTools` в `hide`. |
 
 ## Разработка
 

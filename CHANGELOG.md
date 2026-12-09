@@ -4,6 +4,30 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-09
+
+### Fixed
+
+- Delegation works again with this provider. 0.4.3 hid `task` and
+  `search_code_subagent`, which was an over-correction: subagents do run with
+  AllTokens models when the requested id resolves. Verified with `explore` and
+  `task` on `alltokens/deepseek/deepseek-v4.1-flash-1017`.
+- The real cause of the loop is model resolution: agent definitions ask for short
+  ids (`gpt-6-luna`, `deepseek-v4-pro`) while catalog ids are prefixed
+  (`openai/gpt-6-luna`). Every configured model is now also published under its
+  short id, so those definitions resolve; the API still receives the full id.
+- `alltokens.subagentTools` defaults to `allow` again; `hide` stays as a safety
+  net for definitions that ask for an id that does not exist anywhere.
+
+### Added
+
+- `alltokens.modelAliases`: extra ids mapped to a configured model, e.g.
+  `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`.
+- Aliases are published as non-selectable entries, so the picker stays clean and
+  requests for an alias are routed to the full catalog id.
+- `test/models.cjs` covers alias publication, alias-to-API-id routing and explicit
+  aliases from the setting.
+
 ## [0.4.3] - 2026-12-09
 
 ### Fixed
