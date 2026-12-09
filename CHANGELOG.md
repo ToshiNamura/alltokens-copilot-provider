@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to this extension are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- Badge-style icon in the visual language of the Microsoft C/C++ extension
+  (dark ring, purple caps, white band) — `resources/icon.png`.
+- Repository banner (`docs/banner.png`) and a branding generator
+  (`tools/make-branding.py`).
+- Repository metadata (`repository`, `bugs`, `homepage`, `galleryBanner`) and a
+  GitHub Actions workflow that builds the `.vsix` artifact.
+- `CHANGELOG.md`, `.gitignore`, `.vscodeignore`, `dist/` packaging.
+
+### Changed
+
+- `build.ps1` now writes the package to `dist/` instead of the parent folder.
+- README rewritten around the banner, installation, commands and settings.
+
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- **AllTokens: Add Model** — search the live AllTokens catalog by id, name and
+  capability, then store the model with its real context and output limits.
+- **AllTokens: Remove Model** — multi-select removal.
+- **AllTokens: Open Guide** — a three-step walkthrough (API key, add model,
+  use in chat) with markdown pages under `resources/walkthrough`.
+- Command icons and per-command user feedback.
+
+### Changed
+
+- No models are configured by default; `alltokens.models` starts empty.
+- New coin-style application icon.
+
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- Initial `alltokens` language model provider: model list, streaming chat
+  completions, thinking parts, token usage, tool calling and tool results.
+- API key resolution: environment, `HKCU\Environment`, SecretStorage, setting.
+- Commands: Set/Clear API Key, Refresh Models, Test Connection, Show Logs.
+- Headless tests with a stubbed `vscode` module.

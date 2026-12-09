@@ -1,0 +1,136 @@
+'use strict';
+
+/**
+ * Checks the "no models by default" behaviour, the add/remove helpers and the
+ * catalog mapping. No network access is required.
+ *
+ * Run: node test/models.cjs
+ */
+
+const assert = require('assert');
+const Module = require('module');
+const path = require('path');
+
+class TextPart { constructor(value) { this.value = value; } }
+class PassThrough { }
+class ThemeIcon { constructor(id) { this.id = id; } }
+class Disposable { dispose() { } }
+class EventEmitter { constructor() { this.event = () => new Disposable(); } fire() { } dispose() { } }
+
+const settings = {}; // models is undefined: default empty list
+const commands = new Map();
+
+const vscodeStub = {
+	LanguageModelTextPart: TextPart,
+	LanguageModelToolCallPart: PassThrough,
+	LanguageModelToolResultPart: PassThrough,
+	LanguageModelDataPart: PassThrough,
+	LanguageModelThinkingPart: PassThrough,
+	LanguageModelChatMessageRole: { User: 1, Assistant: 2, System: 3 },
+	ThemeIcon,
+	CancellationError: class extends Error { },
+	EventEmitter,
+	Disposable,
+	ConfigurationTarget: { Global: 1 },
+	window: {
+		createOutputChannel: () => ({ appendLine: () => { }, show() { }, dispose() { } }),
+		showInputBox: async () => undefined,
+		showQuickPick: async () => undefined,
+		showInformationMessage: () => undefined,
+		showWarningMessage: () => undefined,
+		showErrorMessage: () => undefined,
+	},
+	workspace: {
+		getConfiguration: () => ({
+			get: (key, fallback) => (key in settings ? settings[key] : fallback),
+			update: async (key, value) => { settings[key] = value; },
+		}),
+		onDidChangeConfiguration: () => new Disposable(),
+	},
+	commands: {
+		registerCommand: (id, handler) => { commands.set(id, handler); return new Disposable(); },
+		executeCommand: async () => undefined,
+	},
+	lm: { registerLanguageModelChatProvider: () => new Disposable() },
+	extensions: { getExtension: () => undefined },
+};
+
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+	if (request === 'vscode') {
+		return vscodeStub;
+	}
+	return originalLoad.call(this, request, parent, isMain);
+};
+
+const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
+const { __test } = extension;
+const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
+
+(async () => {
+	let provider;
+	vscodeStub.lm.registerLanguageModelChatProvider = (vendor, instance) => {
+		provider = instance;
+		return new Disposable();
+	};
+	extension.activate({
+		subscriptions: [],
+		secrets: { get: async () => undefined, store: async () => { }, delete: async () => { } },
+	});
+
+	assert.ok(commands.has('alltokens.addModel'), 'addModel command registered');
+	assert.ok(commands.has('alltokens.removeModel'), 'removeModel command registered');
+	assert.ok(commands.has('alltokens.openGuide'), 'openGuide command registered');
+
+	// No models configured -> nothing in the picker.
+	let infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	assert.deepStrictEqual(infos, [], 'default model list must be empty');
+
+	// Adding a model to the list deduplicates by id.
+	const model = __test.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
+	assert.strictEqual(model.maxInputTokens, 992000);
+	let list = __test.addModelToList([], model);
+	assert.strictEqual(list.length, 1);
+	list = __test.addModelToList(list, model);
+	assert.strictEqual(list.length, 1, 'duplicate must not be added');
+
+	// Removing by id.
+	const removed = __test.removeModelsFromList(list, ['meta/muse-ember-1.1:free']);
+	assert.deepStrictEqual(removed, []);
+
+	// Configured models are published, limits are derived.
+	settings.models = [model];
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	assert.strictEqual(infos.length, 1);
+	assert.strictEqual(infos[0].id, 'meta/muse-ember-1.1:free');
+	assert.strictEqual(infos[0].maxInputTokens, 992000);
+	assert.strictEqual(infos[0].maxOutputTokens, 8000);
+
+	// Catalog entry -> stored model shape.
+	const mapped = __test.mapCatalogEntry({
+		id: 'qwen/qwen4-max',
+		name: 'Qwen4 Max',
+		context_length: 1000000,
+		top_provider: { max_completion_tokens: null },
+		supported_parameters: ['tools', 'temperature'],
+		architecture: { input_modalities: ['text', 'image'] },
+	});
+	assert.strictEqual(mapped.toolCalling, true);
+	assert.strictEqual(mapped.vision, true);
+	assert.strictEqual(mapped.maxOutputTokens, 32000);
+
+	const items = __test.catalogQuickPickItems([mapped]);
+	assert.strictEqual(items[0].label, 'qwen/qwen4-max');
+	assert.ok(items[0].description.includes('1.0M ctx'));
+	assert.ok(items[0].description.includes('tools'));
+
+	// Removing every configured model empties the picker again.
+	settings.models = __test.removeModelsFromList(settings.models, ['meta/muse-ember-1.1:free']);
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	assert.deepStrictEqual(infos, []);
+
+	console.log('models.cjs: OK');
+})().catch(error => {
+	console.error('FAILED:', error && error.stack ? error.stack : error);
+	process.exitCode = 1;
+});

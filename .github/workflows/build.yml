@@ -1,0 +1,39 @@
+name: Build VSIX
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run tests
+        run: |
+          node test/models.cjs
+          node test/commands.cjs
+
+      - name: Package extension
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: alltokens-copilot-provider-vsix
+          path: dist/*.vsix
+          if-no-files-found: error

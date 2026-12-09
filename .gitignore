@@ -1,0 +1,17 @@
+# Build output
+dist/
+*.vsix
+
+# Dependencies and test caches
+node_modules/
+.vscode-test/
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
+
+# Scratch assets
+docs/candidates/

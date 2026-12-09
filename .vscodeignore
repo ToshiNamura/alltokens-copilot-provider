@@ -1,0 +1,9 @@
+.github/**
+docs/**
+test/**
+tools/**
+build.ps1
+*.vsix
+dist/**
+.gitignore
+.vscodeignore
