@@ -28,6 +28,7 @@ const vscodeStub = {
 	LanguageModelThinkingPart: PassThrough,
 	LanguageModelChatMessageRole: { User: 1, Assistant: 2, System: 3 },
 	ThemeIcon,
+	MarkdownString: class { constructor(value) { this.value = value; } },
 	CancellationError: class extends Error { },
 	EventEmitter,
 	Disposable,
@@ -62,6 +63,8 @@ Module._load = function (request, parent, isMain) {
 	}
 	return originalLoad.call(this, request, parent, isMain);
 };
+
+global.fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ data: [] }) });
 
 const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 const { __test } = extension;

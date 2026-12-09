@@ -30,6 +30,7 @@ const vscodeStub = {
 	LanguageModelThinkingPart: PassThrough,
 	LanguageModelChatMessageRole: { User: 1, Assistant: 2, System: 3 },
 	ThemeIcon,
+	MarkdownString: class { constructor(value) { this.value = value; } },
 	CancellationError: class extends Error { },
 	EventEmitter,
 	Disposable,

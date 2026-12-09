@@ -57,6 +57,17 @@ const MESSAGES = {
 		noTools: 'no tools',
 		vision: 'vision',
 		text: 'text',
+		tipContext: 'Context',
+		tipOutput: 'Output',
+		tipTools: 'Tools',
+		tipVision: 'Vision',
+		tipEndpoint: 'Endpoint',
+		yes: 'yes',
+		no: 'no',
+		pricingTitle: 'Catalog price (per 1M tokens)',
+		inputLabel: 'Input',
+		outputLabel: 'Output',
+		priceUnit: '₽/1M',
 	},
 	ru: {
 		keyMissing: 'API-ключ AllTokens не настроен. Выполните «AllTokens: Задать API-ключ» или задайте ALLTOKENS_API_KEY.',
@@ -88,6 +99,17 @@ const MESSAGES = {
 		noTools: 'без инструментов',
 		vision: 'изображения',
 		text: 'текст',
+		tipContext: 'Контекст',
+		tipOutput: 'Выход',
+		tipTools: 'Инструменты',
+		tipVision: 'Изображения',
+		tipEndpoint: 'Эндпоинт',
+		yes: 'да',
+		no: 'нет',
+		pricingTitle: 'Цена по каталогу (за 1M токенов)',
+		inputLabel: 'Вход',
+		outputLabel: 'Выход',
+		priceUnit: '₽/1M',
 	},
 };
 
@@ -169,7 +191,40 @@ function normalizeModel(raw) {
 		maxOutputTokens,
 		toolCalling: raw.toolCalling !== false,
 		vision: raw.vision === true,
+		description: typeof raw.description === 'string' ? raw.description.trim() : undefined,
+		inputPrice: Number(raw.inputPrice) > 0 ? Number(raw.inputPrice) : undefined,
+		outputPrice: Number(raw.outputPrice) > 0 ? Number(raw.outputPrice) : undefined,
 	};
+}
+
+/** Cached catalog metadata, used to enrich the model picker without extra requests. */
+let catalogCache = { at: 0, entries: new Map() };
+
+async function ensureCatalogMetadata(context, force = false) {
+	if (!force && Date.now() - catalogCache.at < 5 * 60 * 1000) {
+		return false;
+	}
+	const apiKey = await resolveApiKey(context);
+	if (!apiKey) {
+		return false;
+	}
+	try {
+		const catalog = await fetchCatalog(getBaseUrl(), apiKey);
+		catalogCache = { at: Date.now(), entries: new Map(catalog.map(entry => [entry.id, entry])) };
+		return true;
+	} catch (error) {
+		log(`Catalog metadata refresh failed: ${error && error.message}`);
+		return false;
+	}
+}
+
+function truncateText(text, max) {
+	const value = String(text || '').replace(/\s+/g, ' ').trim();
+	return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+}
+
+function makeTooltip(text) {
+	return typeof vscode.MarkdownString === 'function' ? new vscode.MarkdownString(text) : text;
 }
 
 /** Configured models, normalized and de-duplicated by id. */
@@ -275,6 +330,13 @@ function mapCatalogEntry(entry) {
 		toolCalling: parameters.includes('tools'),
 		vision: modalities.includes('image'),
 		modalities,
+		description: typeof entry.description === 'string' ? entry.description.trim() : '',
+		pricing: entry.pricing && typeof entry.pricing === 'object'
+			? {
+				prompt: Number(entry.pricing.prompt) || 0,
+				completion: Number(entry.pricing.completion) || 0,
+			}
+			: undefined,
 	};
 }
 
@@ -304,13 +366,45 @@ async function fetchCatalog(baseUrl, apiKey) {
 
 function toChatInfo(model, hasKey) {
 	const warning = hasKey ? undefined : t('keyWarning');
-	return {
+	const meta = catalogCache.entries.get(model.id);
+	const rawDescription = String(model.description || (meta && meta.description) || '').trim();
+	// The AllTokens catalog describes models in Russian; show it only for the RU UI.
+	const description = currentLocale() === 'ru' ? rawDescription : '';
+	const contextWindow = model.maxInputTokens + model.maxOutputTokens;
+
+	const detailText = warning
+		? t('keyRequiredDetail')
+		: (description
+			? truncateText(description, 120)
+			: `${formatTokens(contextWindow)} ${t('ctx')} · ${model.toolCalling ? t('tools') : t('noTools')}`);
+
+	let tooltip;
+	if (warning) {
+		tooltip = warning;
+	} else {
+		const lines = [`**${model.name}** — \`${model.id}\``];
+		if (description) {
+			lines.push('', truncateText(description, 400));
+		}
+		lines.push(
+			'',
+			`${t('tipContext')}: ${formatTokens(contextWindow)} · ${t('tipOutput')}: ${formatTokens(model.maxOutputTokens)}`,
+			`${t('tipTools')}: ${model.toolCalling ? t('yes') : t('no')} · ${t('tipVision')}: ${model.vision ? t('yes') : t('no')}`,
+			`${t('tipEndpoint')}: ${getBaseUrl()}`,
+		);
+		tooltip = makeTooltip(lines.join('\n'));
+	}
+
+	const promptPrice = Number(model.inputPrice ?? (meta && meta.pricing && meta.pricing.prompt));
+	const completionPrice = Number(model.outputPrice ?? (meta && meta.pricing && meta.pricing.completion));
+
+	const info = {
 		id: model.id,
 		name: model.name,
 		family: 'alltokens',
 		version: '1.0.0',
-		detail: warning ? t('keyRequiredDetail') : 'AllTokens',
-		tooltip: warning || `AllTokens · ${model.id}`,
+		detail: detailText,
+		tooltip,
 		statusIcon: warning ? new vscode.ThemeIcon('warning') : undefined,
 		maxInputTokens: model.maxInputTokens,
 		maxOutputTokens: model.maxOutputTokens,
@@ -321,6 +415,21 @@ function toChatInfo(model, hasKey) {
 			imageInput: model.vision,
 		},
 	};
+
+	if (!warning && (promptPrice > 0 || completionPrice > 0)) {
+		info.infoText = {
+			pricing: [
+				t('pricingTitle'),
+				'',
+				'```bash',
+				`${t('inputLabel')}: ${promptPrice} ${t('priceUnit')}`,
+				`${t('outputLabel')}: ${completionPrice} ${t('priceUnit')}`,
+				'```',
+			].join('\n'),
+		};
+	}
+
+	return info;
 }
 
 // ---------------------------------------------------------------------------
@@ -839,6 +948,7 @@ async function addModel(context, provider) {
 	let catalog;
 	try {
 		catalog = await fetchCatalog(baseUrl, apiKey);
+		catalogCache = { at: Date.now(), entries: new Map(catalog.map(item => [item.id, item])) };
 	} catch (error) {
 		log(`Catalog request failed: ${error && error.message}`);
 		vscode.window.showErrorMessage(t('catalogFailed', error && error.message));
@@ -873,6 +983,9 @@ async function addModel(context, provider) {
 		maxOutputTokens: entry.maxOutputTokens,
 		toolCalling: entry.toolCalling,
 		vision: entry.vision,
+		description: entry.description || undefined,
+		inputPrice: entry.pricing && entry.pricing.prompt > 0 ? entry.pricing.prompt : undefined,
+		outputPrice: entry.pricing && entry.pricing.completion > 0 ? entry.pricing.completion : undefined,
 	};
 	await updateConfiguredModels(addModelToList(current, stored));
 	provider.refresh();
@@ -950,7 +1063,8 @@ function activate(context) {
 		vscode.commands.registerCommand('alltokens.clearApiKey', () => clearApiKey(context, provider)),
 		vscode.commands.registerCommand('alltokens.addModel', () => addModel(context, provider)),
 		vscode.commands.registerCommand('alltokens.removeModel', () => removeModel(provider)),
-		vscode.commands.registerCommand('alltokens.refreshModels', () => {
+		vscode.commands.registerCommand('alltokens.refreshModels', async () => {
+			await ensureCatalogMetadata(context, true);
 			provider.refresh();
 			vscode.window.showInformationMessage(t('refreshDone'));
 		}),
@@ -967,6 +1081,12 @@ function activate(context) {
 	);
 
 	provider.refresh();
+
+	void ensureCatalogMetadata(context).then(updated => {
+		if (updated) {
+			provider.refresh();
+		}
+	});
 
 	Promise.resolve(vscode.extensions.getExtension('github.copilot-chat')?.activate())
 		.then(() => provider.refresh())

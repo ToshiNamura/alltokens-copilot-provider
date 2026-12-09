@@ -46,6 +46,7 @@ const vscodeStub = {
 	LanguageModelThinkingPart: ThinkingPart,
 	LanguageModelChatMessageRole: { User: 1, Assistant: 2, System: 3 },
 	ThemeIcon,
+	MarkdownString: class { constructor(value) { this.value = value; } },
 	CancellationError,
 	EventEmitter,
 	Disposable,
@@ -119,8 +120,17 @@ async function run() {
 		throw new Error('provider was not registered');
 	}
 
+	// Model-picker metadata is enriched from the catalog in the background.
+	await new Promise(resolve => setTimeout(resolve, 2500));
+
 	const infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
-	console.log('models:', infos.map(info => `${info.id} (in=${info.maxInputTokens}, out=${info.maxOutputTokens}, tools=${info.capabilities.toolCalling}, vision=${info.capabilities.imageInput})`));
+	console.log('models:');
+	for (const info of infos) {
+		console.log(`  ${info.id}`);
+		console.log(`    detail: ${JSON.stringify(info.detail).slice(0, 120)}`);
+		console.log(`    tooltip: ${JSON.stringify(info.tooltip && info.tooltip.value ? info.tooltip.value : info.tooltip).slice(0, 160)}`);
+		console.log(`    pricing: ${info.infoText && info.infoText.pricing ? 'yes' : 'no'} · tools=${info.capabilities.toolCalling} vision=${info.capabilities.imageInput}`);
+	}
 
 	// 1. Plain text streaming.
 	reported.length = 0;

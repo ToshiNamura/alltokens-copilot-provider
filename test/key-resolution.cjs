@@ -34,6 +34,7 @@ const vscodeStub = {
 	LanguageModelThinkingPart: PassThrough,
 	LanguageModelChatMessageRole: { User: 1, Assistant: 2, System: 3 },
 	ThemeIcon,
+	MarkdownString: class { constructor(value) { this.value = value; } },
 	CancellationError: class extends Error { },
 	EventEmitter,
 	Disposable,
@@ -78,6 +79,8 @@ Module._load = function (request, parent, isMain) {
 };
 
 delete process.env.ALLTOKENS_API_KEY;
+
+global.fetch = async () => ({ ok: false, status: 401, text: async () => '{}' });
 
 const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };

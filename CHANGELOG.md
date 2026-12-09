@@ -4,6 +4,24 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] - 2026-12-09
+
+### Added
+
+- Rich model picker entries, modelled on the DeepSeek V4 provider: the catalog
+  description as `detail`, a Markdown `tooltip` with context/output limits,
+  tools, vision and endpoint, and `infoText.pricing` with the per-1M input and
+  output price when the catalog provides it.
+- Background catalog metadata refresh (5-minute cache) so already configured
+  models get descriptions and prices without being re-added.
+- `README.ru.md` and a README layout with badges, language switch and a
+  troubleshooting table.
+
+### Changed
+
+- **AllTokens: Add Model** stores the catalog description and prices alongside
+  the model.
+
 ## [0.3.2] - 2026-12-09
 
 ### Changed
