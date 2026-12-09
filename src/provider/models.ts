@@ -1,6 +1,12 @@
 import vscode from 'vscode';
-import { getConfiguredModels } from '../config';
-import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS, MODEL_FAMILY, MODEL_VERSION } from '../consts';
+import { getConfiguredModels, getMaxOutputTokens } from '../config';
+import {
+	DEFAULT_CONTEXT_WINDOW,
+	MAX_DERIVED_OUTPUT_TOKENS,
+	MIN_DERIVED_OUTPUT_TOKENS,
+	MODEL_FAMILY,
+	MODEL_VERSION,
+} from '../consts';
 import { currentLocale, t } from '../i18n';
 import type { CatalogEntry, ConfiguredModel, StoredModel } from '../types';
 
@@ -26,17 +32,39 @@ export interface ChatInfoContext {
 	readonly meta?: CatalogEntry;
 }
 
-/** Validates one raw `alltokens.models` entry. */
-export function normalizeModel(raw: StoredModel | null | undefined): ConfiguredModel | undefined {
+/**
+ * Output budget shown in the picker when no explicit limit is configured.
+ * A quarter of the context window keeps room for the prompt and stays within
+ * the output ceiling of current models.
+ */
+export function deriveMaxOutputTokens(contextWindow: number): number {
+	const window = contextWindow > 0 ? contextWindow : DEFAULT_CONTEXT_WINDOW;
+	return Math.min(
+		MAX_DERIVED_OUTPUT_TOKENS,
+		Math.max(MIN_DERIVED_OUTPUT_TOKENS, Math.floor(window / 4)),
+	);
+}
+
+/**
+ * Validates one raw `alltokens.models` entry.
+ *
+ * `outputLimit` is the global `alltokens.maxOutputTokens` setting. Neither it nor
+ * a per-model value is invented: when both are absent `requestMaxTokens` stays
+ * undefined so requests leave `max_tokens` out and the API picks its own ceiling.
+ */
+export function normalizeModel(
+	raw: StoredModel | null | undefined,
+	outputLimit?: number,
+): ConfiguredModel | undefined {
 	if (!raw || typeof raw.id !== 'string' || !raw.id.trim()) {
 		return undefined;
 	}
 	const id = raw.id.trim();
 	const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id;
-	const maxOutputTokens = Number(raw.maxOutputTokens) > 0
-		? Number(raw.maxOutputTokens)
-		: DEFAULT_MAX_OUTPUT_TOKENS;
+	const configuredOutput = Number(raw.maxOutputTokens) > 0 ? Number(raw.maxOutputTokens) : undefined;
+	const requestMaxTokens = configuredOutput ?? (Number(outputLimit) > 0 ? Number(outputLimit) : undefined);
 	const contextWindow = Number(raw.contextWindow) > 0 ? Number(raw.contextWindow) : undefined;
+	const maxOutputTokens = requestMaxTokens ?? deriveMaxOutputTokens(contextWindow ?? 0);
 	let maxInputTokens = Number(raw.maxInputTokens) > 0 ? Number(raw.maxInputTokens) : undefined;
 	if (!maxInputTokens) {
 		maxInputTokens = Math.max(1024, (contextWindow ?? DEFAULT_CONTEXT_WINDOW) - maxOutputTokens);
@@ -47,6 +75,7 @@ export function normalizeModel(raw: StoredModel | null | undefined): ConfiguredM
 		name,
 		maxInputTokens,
 		maxOutputTokens,
+		requestMaxTokens,
 		toolCalling: raw.toolCalling !== false,
 		vision: raw.vision === true,
 		description: typeof raw.description === 'string' ? raw.description.trim() : undefined,
@@ -59,8 +88,9 @@ export function normalizeModel(raw: StoredModel | null | undefined): ConfiguredM
 export function getModels(): ConfiguredModel[] {
 	const seen = new Set<string>();
 	const models: ConfiguredModel[] = [];
+	const outputLimit = getMaxOutputTokens();
 	for (const raw of getConfiguredModels()) {
-		const model = normalizeModel(raw);
+		const model = normalizeModel(raw, outputLimit);
 		if (!model || seen.has(model.id)) {
 			continue;
 		}
@@ -138,7 +168,7 @@ export function toChatInfo(model: ConfiguredModel, context: ChatInfoContext): Mo
 		}
 		lines.push(
 			'',
-			`${t('tipContext')}: ${formatTokens(contextWindow)} · ${t('tipOutput')}: ${formatTokens(model.maxOutputTokens)}`,
+			`${t('tipContext')}: ${formatTokens(contextWindow)} · ${t('tipOutput')}: ${formatTokens(model.maxOutputTokens)}${model.requestMaxTokens ? '' : ` (${t('autoOutput')})`}`,
 			`${t('tipTools')}: ${model.toolCalling ? t('yes') : t('no')} · ${t('tipVision')}: ${model.vision ? t('yes') : t('no')}`,
 			`${t('tipEndpoint')}: ${context.baseUrl}`,
 		);

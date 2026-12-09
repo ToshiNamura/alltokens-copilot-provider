@@ -122,6 +122,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | Базовый URL OpenAI-совместимого API. |
 | `alltokens.models` | `[]` | Настроенные модели; управляются командами. |
 | `alltokens.requestTimeoutMs` | `180000` | Таймаут одного запроса. |
+| `alltokens.maxOutputTokens` | `0` | `max_tokens` для всех моделей. `0` — лимит не передаётся, объём ответа определяет модель. |
 | `alltokens.requestHeaders` | `{}` | Дополнительные HTTP-заголовки для запросов чата и каталога (прокси, маршрутизация). |
 | `alltokens.apiKey` | `""` | Резервный ключ, если другие источники не заданы. |
 
@@ -133,6 +134,7 @@ code --install-extension dist/alltokens-copilot-provider-0.4.0.vsix --force
 | `HTTP 402 Insufficient balance` | Платным моделям нужен положительный баланс AllTokens; `:free` работают бесплатно. |
 | Модели нет в пикере | Список по умолчанию пуст — добавьте модель командой **AllTokens: Добавить модель**. |
 | Нет цены или описания | Каталог их не вернул; выполните **AllTokens: Обновить модели**. |
+| Ответ обрывается на круглом числе | Задан лимит вывода: установите `alltokens.maxOutputTokens` в `0` (по умолчанию) и удалите `maxOutputTokens` из записи модели в `alltokens.models`. Тогда `max_tokens` не передаётся и объём ответа определяет модель. |
 | Запрос падает | Откройте **AllTokens: Показать логи** — там URL, статус и тело ответа. |
 
 ## Разработка
@@ -148,7 +150,7 @@ python tools/make-branding.py # перегенерировать иконку и
 ```
 
 `npm test` запускает `test/models.cjs`, `test/commands.cjs`, `test/localize.cjs`,
-`test/key-resolution.cjs` и `test/client.cjs` на собранном дереве `out/`.
+`test/key-resolution.cjs`, `test/client.cjs` и `test/migration.cjs` на собранном дереве `out/`.
 `test/run.cjs` требует `ALLTOKENS_API_KEY` и сеть, поэтому в обычный прогон не входит.
 
 Структура репозитория:

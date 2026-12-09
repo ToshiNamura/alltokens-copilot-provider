@@ -111,7 +111,7 @@ const extension = require(path.join(__dirname, '..', 'out', 'extension.js'));
 	assert.strictEqual(settings.models.length, 1);
 	assert.strictEqual(settings.models[0].id, 'qwen/qwen4-max');
 	assert.strictEqual(settings.models[0].contextWindow, 1000000);
-	assert.strictEqual(settings.models[0].maxOutputTokens, 32000);
+	assert.ok(!('maxOutputTokens' in settings.models[0]), 'no output limit is stored when the catalog omits one');
 
 	// Adding the same model again does not duplicate it.
 	await commands.get('alltokens.addModel')();

@@ -12,9 +12,18 @@ export const API_KEY_ENV = 'ALLTOKENS_API_KEY';
 
 export const DEFAULT_BASE_URL = 'https://api.alltokens.ru/api/v1';
 
-export const DEFAULT_MAX_OUTPUT_TOKENS = 32000;
-
 export const DEFAULT_CONTEXT_WINDOW = 128000;
+
+/**
+ * Output budget published to the picker when neither the catalog nor the user
+ * configures one: a quarter of the context window, clamped to a realistic range.
+ */
+export const MAX_DERIVED_OUTPUT_TOKENS = 65536;
+
+export const MIN_DERIVED_OUTPUT_TOKENS = 1024;
+
+/** Output cap the extension used to invent before 0.4.1; only used for migration. */
+export const LEGACY_DEFAULT_MAX_OUTPUT_TOKENS = 32000;
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 180000;
 

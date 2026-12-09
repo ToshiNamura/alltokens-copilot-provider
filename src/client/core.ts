@@ -1,5 +1,6 @@
 import vscode from 'vscode';
 import { errorMessage } from '../json';
+import { t } from '../i18n';
 import { logger } from '../logger';
 import type { ApiStreamChunk, ChatCompletionRequest, StreamCallbacks } from '../types';
 import { createHttpError, isAbortError, readErrorBody } from './error';
@@ -36,9 +37,10 @@ export class AllTokensClient {
 		const url = `${this.options.baseUrl}/chat/completions`;
 		const pendingToolCalls = new Map<number, PendingToolCall>();
 		let sawUsage = false;
+		let finishReason: string | undefined;
 
 		logger.info(
-			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0}`,
+			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}`,
 		);
 
 		const handleChunk = (chunk: unknown): void => {
@@ -54,6 +56,9 @@ export class AllTokensClient {
 			const choice = Array.isArray(payload.choices) ? payload.choices[0] : undefined;
 			if (!choice) {
 				return;
+			}
+			if (choice.finish_reason) {
+				finishReason = choice.finish_reason;
 			}
 			const delta = choice.delta ?? {};
 			const reasoning = typeof delta.reasoning_content === 'string'
@@ -118,6 +123,7 @@ export class AllTokensClient {
 			if (contentType.includes('application/json')) {
 				handleChunk(await response.json());
 				flushToolCalls();
+				reportFinish(finishReason, request.maxTokens);
 				return;
 			}
 
@@ -126,6 +132,7 @@ export class AllTokensClient {
 			if (!sawUsage) {
 				logger.info('No usage chunk received; token usage left to VS Code estimation');
 			}
+			reportFinish(finishReason, request.maxTokens);
 		} catch (error) {
 			if (token.isCancellationRequested && isAbortError(error)) {
 				throw new vscode.CancellationError();
@@ -138,14 +145,26 @@ export class AllTokensClient {
 	}
 }
 
+/** Explains a truncated answer instead of leaving the user guessing. */
+function reportFinish(finishReason: string | undefined, maxTokens: number | undefined): void {
+	if (finishReason !== 'length') {
+		return;
+	}
+	const limit = maxTokens ? `max_tokens=${maxTokens}` : 'no explicit max_tokens';
+	logger.warn(`Response stopped at the output limit (${limit}): ${t('errorOutputLimit')}`);
+}
+
 function buildBody(request: ChatCompletionRequest): Record<string, unknown> {
 	const body: Record<string, unknown> = {
 		model: request.model,
 		messages: request.messages,
 		stream: true,
 		stream_options: { include_usage: true },
-		max_tokens: request.maxTokens,
 	};
+	// No explicit limit is invented: without max_tokens the API applies the model's own ceiling.
+	if (typeof request.maxTokens === 'number' && request.maxTokens > 0) {
+		body.max_tokens = request.maxTokens;
+	}
 	if (request.tools && request.tools.length > 0) {
 		body.tools = request.tools;
 		body.tool_choice = 'auto';

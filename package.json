@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
@@ -41,7 +41,7 @@
 		"clean": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\"",
 		"compile": "npm run clean && tsc -p ./",
 		"watch": "tsc -w -p ./",
-		"test": "npm run compile && node test/models.cjs && node test/commands.cjs && node test/localize.cjs && node test/key-resolution.cjs && node test/client.cjs",
+		"test": "npm run compile && node test/models.cjs && node test/commands.cjs && node test/localize.cjs && node test/key-resolution.cjs && node test/client.cjs && node test/migration.cjs",
 		"vscode:prepublish": "npm run compile",
 		"package": "npm run compile && node -e \"require('node:fs').mkdirSync('dist', { recursive: true })\" && vsce package -o dist/",
 		"publish": "vsce publish"
@@ -160,6 +160,12 @@
 					"minimum": 1000,
 					"markdownDescription": "%config.requestTimeoutMs%"
 				},
+				"alltokens.maxOutputTokens": {
+					"type": "number",
+					"default": 0,
+					"minimum": 0,
+					"markdownDescription": "%config.maxOutputTokens%"
+				},
 				"alltokens.requestHeaders": {
 					"type": "object",
 					"default": {},
@@ -193,7 +199,6 @@
 							},
 							"maxOutputTokens": {
 								"type": "number",
-								"default": 32000,
 								"description": "%config.models.maxOutputTokens%"
 							},
 							"contextWindow": {

@@ -1,4 +1,4 @@
-import { CATALOG_CACHE_TTL_MS, DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS } from './consts';
+import { CATALOG_CACHE_TTL_MS, DEFAULT_CONTEXT_WINDOW } from './consts';
 import type { CatalogEntry } from './types';
 
 interface RawCatalogEntry {
@@ -25,9 +25,10 @@ export function mapCatalogEntry(entry: unknown): CatalogEntry | undefined {
 	const id = raw.id.trim();
 	const contextWindow = Number(raw.context_length) > 0 ? Number(raw.context_length) : DEFAULT_CONTEXT_WINDOW;
 	const providerMaxOutput = raw.top_provider ? Number(raw.top_provider.max_completion_tokens) : 0;
+	// The catalog often leaves the completion limit unset; do not invent one.
 	const maxOutputTokens = providerMaxOutput > 0
 		? Math.min(providerMaxOutput, Math.max(1024, contextWindow - 1024))
-		: Math.min(DEFAULT_MAX_OUTPUT_TOKENS, Math.max(1024, contextWindow - 1024));
+		: undefined;
 	const parameters = Array.isArray(raw.supported_parameters) ? raw.supported_parameters : [];
 	const modalities = raw.architecture && Array.isArray(raw.architecture.input_modalities)
 		? raw.architecture.input_modalities

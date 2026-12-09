@@ -180,6 +180,20 @@ async function main() {
 	assert.deepStrictEqual(JSON.parse(toolCalls[0].arguments), { city: 'Tokyo' });
 	assert.deepStrictEqual(usage, { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 });
 
+	// ---- no configured limit: max_tokens is omitted so the API applies the model ceiling ----
+	global.fetch = async (_url, init) => {
+		chatRequest = { url: _url, init };
+		return sseResponse([{ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }]);
+	};
+	await client.streamChatCompletion(
+		{ model: 'anthropic/claude-sonnet-5', messages: [{ role: 'user', content: 'hi' }] },
+		{ onContent: () => { }, onThinking: () => { }, onToolCall: () => { } },
+		token,
+	);
+	const autoBody = JSON.parse(chatRequest.init.body);
+	assert.ok(!('max_tokens' in autoBody), 'max_tokens must be omitted when no limit is configured');
+	assert.strictEqual(autoBody.model, 'anthropic/claude-sonnet-5');
+
 	// ---- HTTP failure ----
 	global.fetch = async () => ({
 		ok: false,

@@ -4,6 +4,34 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-09
+
+### Fixed
+
+- Answers no longer stop at 32 000 tokens. The catalog never reports a completion
+  limit, and the extension used to substitute a hard-coded `maxOutputTokens: 32000`,
+  which was sent as `max_tokens` in every request. Models such as Claude therefore
+  were cut off mid-answer.
+
+### Added
+
+- `alltokens.maxOutputTokens` setting: `0` (default) sends no `max_tokens` at all
+  and lets the model decide; a positive value caps output for every model.
+- A per-model `alltokens.models[].maxOutputTokens` value still wins and is the only
+  way to cap a single model.
+- The model picker now derives its output budget from the context window instead of
+  a fixed 32k, and marks it as automatic in the tooltip.
+- The log warns with an actionable hint when a response ends with
+  `finish_reason: length`.
+
+### Changed
+
+- "Add Model" stores no output limit when the catalog does not provide one.
+- A one-time migration drops the legacy `maxOutputTokens: 32000` value left by
+  earlier versions (skipped when `alltokens.maxOutputTokens` is set).
+- New `test/migration.cjs`; `test/models.cjs` and `test/client.cjs` cover limit
+  resolution and the omitted `max_tokens` field.
+
 ## [Unreleased]
 
 ### Changed

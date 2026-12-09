@@ -94,6 +94,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	// Adding a model to the list deduplicates by id.
 	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000 });
 	assert.strictEqual(model.maxInputTokens, 992000);
+	assert.strictEqual(model.requestMaxTokens, 8000, 'an explicit limit is sent as max_tokens');
 	let list = models.addModelToList([], model);
 	assert.strictEqual(list.length, 1);
 	list = models.addModelToList(list, model);
@@ -107,6 +108,23 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(tokens.estimateTokens('abcdefgh', 4), 2);
 	assert.ok(tokens.updateCharsPerToken(4, 1000, 200) > 4, 'ratio must follow the API usage');
 	assert.strictEqual(tokens.updateCharsPerToken(4, 0, 1), 4, 'missing request data must not change the ratio');
+
+	// No configured output limit -> nothing is sent as max_tokens, the picker shows a derived budget.
+	const autoModel = models.normalizeModel({ id: 'anthropic/claude-sonnet-5', contextWindow: 1000000 });
+	assert.strictEqual(autoModel.requestMaxTokens, undefined, 'no limit must be invented');
+	assert.strictEqual(autoModel.maxOutputTokens, 65536, 'picker budget is capped at a quarter of the window');
+	assert.strictEqual(autoModel.maxInputTokens, 1000000 - 65536);
+	assert.strictEqual(models.deriveMaxOutputTokens(200000), 50000);
+	assert.strictEqual(models.deriveMaxOutputTokens(1024), 1024);
+
+	// The global setting is used when the model entry has no limit of its own.
+	const globalModel = models.normalizeModel({ id: 'anthropic/claude-opus-4.1', contextWindow: 200000 }, 64000);
+	assert.strictEqual(globalModel.requestMaxTokens, 64000);
+	assert.strictEqual(globalModel.maxOutputTokens, 64000);
+
+	// A per-model value wins over the global one.
+	const perModel = models.normalizeModel({ id: 'anthropic/claude-opus-4.1', contextWindow: 200000, maxOutputTokens: 8000 }, 64000);
+	assert.strictEqual(perModel.requestMaxTokens, 8000);
 
 	// Configured models are published, limits are derived.
 	settings.models = [model];
@@ -127,7 +145,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	});
 	assert.strictEqual(mapped.toolCalling, true);
 	assert.strictEqual(mapped.vision, true);
-	assert.strictEqual(mapped.maxOutputTokens, 32000);
+	assert.strictEqual(mapped.maxOutputTokens, undefined, 'catalog without a completion limit must not invent one');
 
 	const items = models.catalogQuickPickItems([mapped]);
 	assert.strictEqual(items[0].label, 'qwen/qwen4-max');

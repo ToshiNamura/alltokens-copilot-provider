@@ -124,6 +124,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | OpenAI-compatible API base URL. |
 | `alltokens.models` | `[]` | Configured models; managed by the add/remove commands. |
 | `alltokens.requestTimeoutMs` | `180000` | Per-request timeout. |
+| `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |
 
@@ -135,6 +136,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | `HTTP 402 Insufficient balance` | Paid models need a positive AllTokens balance; `:free` models work at zero cost. |
 | Model is missing from the picker | The model list is empty by default — add one with **AllTokens: Add Model**. |
 | Price or description is missing | The catalog did not return it; run **AllTokens: Refresh Models**. |
+| Answer stops mid-sentence at a round number | An output limit is configured: set `alltokens.maxOutputTokens` to `0` (default) and remove `maxOutputTokens` from the model entry in `alltokens.models`. The extension then sends no `max_tokens` and the model decides. |
 | A request fails | Open **AllTokens: Show Logs** — it contains the URL, status and response body. |
 
 ## Development
@@ -150,9 +152,9 @@ python tools/make-branding.py # regenerate icon and banner
 ```
 
 `npm test` runs `test/models.cjs`, `test/commands.cjs`, `test/localize.cjs`,
-`test/key-resolution.cjs` and `test/client.cjs` against the compiled `out/` tree.
-`test/run.cjs` needs `ALLTOKENS_API_KEY` and network access, so it is not part of
-the default suite.
+`test/key-resolution.cjs`, `test/client.cjs` and `test/migration.cjs` against the
+compiled `out/` tree. `test/run.cjs` needs `ALLTOKENS_API_KEY` and network access,
+so it is not part of the default suite.
 
 Repository layout:
 

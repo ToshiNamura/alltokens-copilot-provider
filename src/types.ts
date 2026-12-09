@@ -23,7 +23,10 @@ export interface ConfiguredModel {
 	readonly id: string;
 	readonly name: string;
 	readonly maxInputTokens: number;
+	/** Output budget published to the picker; never sent as `max_tokens` on its own. */
 	readonly maxOutputTokens: number;
+	/** Explicit output limit sent as `max_tokens`; undefined lets the API decide. */
+	readonly requestMaxTokens?: number;
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
 	readonly description?: string;
@@ -41,7 +44,8 @@ export interface CatalogEntry {
 	readonly id: string;
 	readonly name: string;
 	readonly contextWindow: number;
-	readonly maxOutputTokens: number;
+	/** Only set when the catalog actually reports a completion limit. */
+	readonly maxOutputTokens?: number;
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
 	readonly modalities: readonly string[];
@@ -149,7 +153,8 @@ export interface StreamCallbacks {
 export interface ChatCompletionRequest {
 	readonly model: string;
 	readonly messages: readonly ApiMessage[];
-	readonly maxTokens: number;
+	/** Omitted when neither the model entry nor the setting defines a limit. */
+	readonly maxTokens?: number;
 	readonly tools?: readonly ApiTool[];
 	readonly temperature?: number;
 	readonly topP?: number;

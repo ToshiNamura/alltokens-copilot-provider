@@ -90,7 +90,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				id: modelInfo.id,
 				name: modelInfo.name || modelInfo.id,
 				maxInputTokens: modelInfo.maxInputTokens,
-				maxOutputTokens: modelInfo.maxOutputTokens,
+				contextWindow: modelInfo.maxInputTokens + modelInfo.maxOutputTokens,
 			});
 		if (!model) {
 			throw new Error(`AllTokens model ${modelInfo.id} is not configured.`);
@@ -111,7 +111,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			request: {
 				model: model.id,
 				messages: requestMessages,
-				maxTokens: model.maxOutputTokens,
+				maxTokens: model.requestMaxTokens,
 				tools: convertTools(options.tools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
@@ -190,7 +190,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			id: entry.id,
 			name: entry.name,
 			contextWindow: entry.contextWindow,
-			maxOutputTokens: entry.maxOutputTokens,
+			...(entry.maxOutputTokens ? { maxOutputTokens: entry.maxOutputTokens } : {}),
 			toolCalling: entry.toolCalling,
 			vision: entry.vision,
 			description: entry.description || undefined,

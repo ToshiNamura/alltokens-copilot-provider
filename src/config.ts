@@ -16,6 +16,15 @@ export function getTimeoutMs(): number {
 	return value > 0 ? value : DEFAULT_REQUEST_TIMEOUT_MS;
 }
 
+/**
+ * Explicit output cap applied to every model, in tokens.
+ * `0` leaves the choice to the API/model instead of inventing a limit.
+ */
+export function getMaxOutputTokens(): number {
+	const value = Number(getConfiguration().get('maxOutputTokens'));
+	return value > 0 ? Math.floor(value) : 0;
+}
+
 /** Extra headers configured by the user; invalid entries are ignored. */
 export function getRequestHeaders(): Record<string, string> {
 	const value = getConfiguration().get<unknown>('requestHeaders');

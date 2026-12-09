@@ -48,6 +48,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		tipTools: 'Tools',
 		tipVision: 'Vision',
 		tipEndpoint: 'Endpoint',
+		autoOutput: 'auto, up to the model limit',
 		yes: 'yes',
 		no: 'no',
 		pricingTitle: 'Catalog price (per 1M tokens)',
@@ -58,6 +59,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		errorHttp402: 'Insufficient AllTokens balance for this model. Free models work at zero cost.',
 		errorHttp429: 'Rate limit or quota exceeded. Try again later.',
 		errorHttpServer: 'The AllTokens API returned a server error. Check the logs and retry.',
+		errorOutputLimit: 'The response hit an output limit. Raise "AllTokens: Max Output Tokens" or clear it to let the model decide.',
 	},
 	ru: {
 		keyMissing: 'API-ключ AllTokens не настроен. Выполните «AllTokens: Задать API-ключ» или задайте ALLTOKENS_API_KEY.',
@@ -94,6 +96,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		tipTools: 'Инструменты',
 		tipVision: 'Изображения',
 		tipEndpoint: 'Эндпоинт',
+		autoOutput: 'авто, до лимита модели',
 		yes: 'да',
 		no: 'нет',
 		pricingTitle: 'Цена по каталогу (за 1M токенов)',
@@ -104,6 +107,7 @@ const MESSAGES: Record<Locale, Messages> = {
 		errorHttp402: 'Недостаточно средств на балансе AllTokens для этой модели. Бесплатные модели работают без оплаты.',
 		errorHttp429: 'Превышен лимит запросов. Повторите попытку позже.',
 		errorHttpServer: 'Сервер AllTokens вернул ошибку. Проверьте журнал и повторите попытку.',
+		errorOutputLimit: 'Ответ уперся в лимит вывода. Увеличьте «AllTokens: Max Output Tokens» или очистите его, чтобы лимит определяла модель.',
 	},
 };
 
