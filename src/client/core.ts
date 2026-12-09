@@ -67,7 +67,7 @@ export class AllTokensClient {
 		armIdleTimer();
 
 		logger.info(
-			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}`,
+			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}${objectivePart(request.metadata)}`,
 		);
 
 		const handleChunk = (chunk: unknown): void => {
@@ -198,8 +198,13 @@ export class AllTokensClient {
 	}
 }
 
-function createTimeoutError(idleTimeoutMs: number): Error {
-	const seconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
+/** ` objective=...` suffix for the request log, empty when routing metadata has none. */
+function objectivePart(metadata: Record<string, unknown> | undefined): string {
+	const objective = metadata && metadata.objective;
+	return typeof objective === 'string' && objective ? ` objective=${objective}` : '';
+}
+
+function createTimeoutError(idleTimeoutMs: number): Error {	const seconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
 	const message = `AllTokens: no data received for ${seconds}s, request aborted. ${t('errorTimeout')}`;
 	logger.error(message);
 	return new Error(message);

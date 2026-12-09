@@ -6,21 +6,43 @@ import {
 	MIN_DERIVED_OUTPUT_TOKENS,
 	MODEL_FAMILY,
 	MODEL_VERSION,
+	ROUTING_MODEL_PREFIX,
 } from '../consts';
 import { currentLocale, t } from '../i18n';
-import { isEmptyMetadata, mergeMetadata, normalizeMetadata, type RoutingMetadata } from '../routing';
+import { isEmptyMetadata, mergeMetadata, normalizeMetadata, ROUTING_OBJECTIVES, type RoutingMetadata } from '../routing';
 import type { CatalogEntry, ConfiguredModel, StoredModel } from '../types';
 
 /**
  * Picker fields consumed by Copilot Chat but not part of the stable
- * `LanguageModelChatInformation` typings: pricing text, warning icon and the
- * BYOK/user-selectable flags.
+ * `LanguageModelChatInformation` typings: pricing text, warning icon, the
+ * BYOK/user-selectable flags and the per-model configuration panel.
  */
 export type ModelPickerChatInformation = vscode.LanguageModelChatInformation & {
 	readonly isBYOK: boolean;
 	readonly isUserSelectable: boolean;
 	readonly statusIcon?: vscode.ThemeIcon;
 	readonly infoText?: { readonly pricing: string };
+	readonly configurationSchema?: ModelConfigurationSchema;
+};
+
+export interface ModelConfigurationProperty {
+	readonly type: 'string';
+	readonly title: string;
+	readonly enum: readonly string[];
+	readonly enumItemLabels?: readonly string[];
+	readonly enumDescriptions?: readonly string[];
+	readonly default?: string;
+	readonly group?: string;
+}
+
+export interface ModelConfigurationSchema {
+	readonly properties: Readonly<Record<string, ModelConfigurationProperty>>;
+}
+
+/** Options carrying the per-model configuration the user picked in the panel. */
+export type ResponseOptionsWithConfiguration = vscode.ProvideLanguageModelChatResponseOptions & {
+	readonly modelConfiguration?: Record<string, unknown>;
+	readonly configuration?: Record<string, unknown>;
 };
 
 export interface CatalogQuickPickItem extends vscode.QuickPickItem {
@@ -31,6 +53,62 @@ export interface ChatInfoContext {
 	readonly hasApiKey: boolean;
 	readonly baseUrl: string;
 	readonly meta?: CatalogEntry;
+}
+
+/** `auto` keeps whatever `alltokens.metadata.objective` says. */
+export const OBJECTIVE_AUTO = 'auto';
+
+export const OBJECTIVE_CHOICES: readonly string[] = [OBJECTIVE_AUTO, ...ROUTING_OBJECTIVES];
+
+/** Routing models pick a concrete model per request, so objective applies to them. */
+export function isRoutingModel(id: string): boolean {
+	return id.startsWith(ROUTING_MODEL_PREFIX);
+}
+
+/**
+ * Builds the selector shown in the model picker panel, the same non-public
+ * `configurationSchema` field the DeepSeek provider uses for reasoning effort.
+ */
+export function buildObjectiveSchema(): ModelConfigurationSchema {
+	return {
+		properties: {
+			objective: {
+				type: 'string',
+				title: t('objective.title'),
+				enum: OBJECTIVE_CHOICES,
+				enumItemLabels: OBJECTIVE_CHOICES.map(choice => t(`objective.${choice}`)),
+				enumDescriptions: OBJECTIVE_CHOICES.map(choice => t(`objective.${choice}.desc`)),
+				default: OBJECTIVE_AUTO,
+				group: 'navigation',
+			},
+		},
+	};
+}
+
+/**
+ * Reads the objective the user picked for this request.
+ *
+ * `auto` means "use the configured metadata", so it stops the lookup instead of
+ * falling through to a stale per-model value.
+ */
+export function getConfiguredObjective(options: ResponseOptionsWithConfiguration): string | undefined {
+	const candidates = [
+		options.modelOptions?.objective,
+		options.modelConfiguration?.objective,
+		options.configuration?.objective,
+	];
+	for (const candidate of candidates) {
+		if (typeof candidate !== 'string' || !candidate) {
+			continue;
+		}
+		if (candidate === OBJECTIVE_AUTO) {
+			return undefined;
+		}
+		if (ROUTING_OBJECTIVES.includes(candidate as (typeof ROUTING_OBJECTIVES)[number])) {
+			return candidate;
+		}
+	}
+	return undefined;
 }
 
 /**
@@ -252,8 +330,7 @@ export function toChatInfo(
 		name: model.name,
 		family: MODEL_FAMILY,
 		version: MODEL_VERSION,
-		detail: isAlias ? `${detailText} · ${t('aliasDetail')}` : detailText,
-		// Copilot renders the MarkdownString, but the public type still declares a string.
+		detail: isAlias ? `${detailText} · ${t('aliasDetail')}` : detailText,		// Copilot renders the MarkdownString, but the public type still declares a string.
 		tooltip: tooltip as unknown as string,
 		statusIcon: warning ? new vscode.ThemeIcon('warning') : undefined,
 		maxInputTokens: model.maxInputTokens,
@@ -265,6 +342,8 @@ export function toChatInfo(
 			toolCalling: model.toolCalling,
 			imageInput: model.vision,
 		},
+		// Only routing models choose a model per request, so objective applies to them.
+		...(isRoutingModel(model.id) && !warning ? { configurationSchema: buildObjectiveSchema() } : {}),
 		...(warning || (promptPrice <= 0 && completionPrice <= 0)
 			? {}
 			: {

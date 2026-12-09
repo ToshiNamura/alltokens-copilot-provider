@@ -228,6 +228,47 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(chatBody.model, 'alltokens/auto');
 	delete settings.metadata;
 
+	// The picker panel selector: published only for routing models.
+	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	settings.metadata = { objective: 'cheapest' };
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	const autoInfo = infos.find(info => info.id === 'alltokens/auto');
+	assert.ok(autoInfo.configurationSchema, 'routing models publish a configuration panel');
+	const objectiveProperty = autoInfo.configurationSchema.properties.objective;
+	assert.deepStrictEqual(objectiveProperty.enum, ['auto', 'cheapest', 'fastest', 'reliable', 'balanced']);
+	assert.strictEqual(objectiveProperty.default, 'auto');
+	assert.ok(objectiveProperty.enumItemLabels.length === 5, 'every choice is labelled');
+
+	// A concrete model has nothing to configure.
+	const concrete = models.toChatInfo(
+		models.normalizeModel({ id: 'openai/gpt-6-luna', contextWindow: 1000000 }),
+		{ hasApiKey: true, baseUrl: 'https://api.example.test' },
+	);
+	assert.strictEqual(concrete.configurationSchema, undefined, 'concrete models have no objective panel');
+
+	// Session choice overrides the configured metadata for that request only.
+	const sendWith = async options => {
+		chatBody = undefined;
+		await provider.provideLanguageModelChatResponse(
+			autoInfo,
+			[{ role: 1, content: [new TextPart('hi')] }],
+			options,
+			{ report: () => { } },
+			token,
+		);
+		return chatBody.metadata;
+	};
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'fastest' } }),
+		{ objective: 'fastest' }, 'a picked objective wins over the setting');
+	assert.deepStrictEqual(await sendWith({ tools: [], modelConfiguration: { objective: 'reliable' } }),
+		{ objective: 'reliable' }, 'modelConfiguration is read as well');
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'auto' } }),
+		{ objective: 'cheapest' }, '"auto" keeps the configured objective');
+	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { objective: 'nonsense' } }),
+		{ objective: 'cheapest' }, 'an unknown value falls back to the setting');
+	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	delete settings.metadata;
+
 	// Catalog entry -> stored model shape.
 	const mapped = catalog.mapCatalogEntry({
 		id: 'qwen/qwen4-max',

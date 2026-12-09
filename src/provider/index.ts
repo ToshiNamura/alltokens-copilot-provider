@@ -24,11 +24,13 @@ import {
 	buildModelIndex,
 	catalogQuickPickItems,
 	findModel,
+	getConfiguredObjective,
 	normalizeModel,
 	removeModelsFromList,
 	toChatInfo,
 	type ChatInfoContext,
 	type ModelPickerChatInformation,
+	type ResponseOptionsWithConfiguration,
 } from './models';
 import { streamChatResponse } from './stream';
 import { countRequestChars, estimateTokens, extractText, updateCharsPerToken } from './tokens';
@@ -123,7 +125,12 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 
 		const requestMessages = convertMessages(messages);
 		const requestChars = countRequestChars(requestMessages);
-		const modelOptions = options.modelOptions ?? {};
+		const modelOptions = (options.modelOptions ?? {}) as Record<string, unknown>;
+		// The picker panel value overrides the configured metadata for this session only.
+		const objective = getConfiguredObjective(options as ResponseOptionsWithConfiguration);
+		const metadata = objective
+			? { ...(model.metadata ?? {}), objective }
+			: model.metadata;
 		const subagentTools = getSubagentToolsMode();
 		if (subagentTools === 'hide') {
 			const hidden = findSubagentTools(options.tools);
@@ -147,7 +154,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				tools: convertTools(options.tools, subagentTools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
-				metadata: model.metadata,
+				metadata,
 			},
 			progress,
 			token,

@@ -93,6 +93,10 @@ exposes that choice through a `metadata` object, which the extension forwards as
 
 - A per-model `alltokens.models[].metadata` object overrides the global one field by
   field, so one entry can use `fastest` while the rest stay on `cheapest`.
+- Routing models also show an **AllTokens routing** selector in the model panel
+  (the same mechanism DeepSeek uses for reasoning effort): **As configured**,
+  **Cheapest**, **Fastest**, **Reliable**, **Balanced**. The choice applies to the
+  current session only; **As configured** keeps `alltokens.metadata`.
 - Invalid values (an unknown `objective`, empty lists, a non-object
   `provider_policy`) are dropped instead of being sent.
 - Unknown keys are forwarded, so new platform options work without a release.

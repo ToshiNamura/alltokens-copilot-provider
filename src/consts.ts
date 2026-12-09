@@ -47,6 +47,9 @@ export const MODEL_FAMILY = 'alltokens';
 
 export const MODEL_VERSION = '1.0.0';
 
+/** Ids such as `alltokens/auto` are routing models: they pick a model per request. */
+export const ROUTING_MODEL_PREFIX = 'alltokens/';
+
 // VS Code's internal LanguageModelChatMessageRole.System is not exposed in @types/vscode.
 export const LANGUAGE_MODEL_CHAT_SYSTEM_ROLE = 3;
 

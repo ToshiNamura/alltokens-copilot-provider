@@ -4,6 +4,23 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-09
+
+### Added
+
+- Routing models (`alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code`,
+  `alltokens/free`) show an **AllTokens routing** selector in the model panel, the
+  same `configurationSchema` mechanism the DeepSeek provider uses for reasoning
+  effort: As configured, Cheapest, Fastest, Reliable, Balanced.
+- The selected objective applies to the current session only and overrides
+  `alltokens.metadata.objective`; "As configured" keeps the setting.
+- The value is read from `modelOptions`, `modelConfiguration` or `configuration`,
+  so it works across Copilot Chat versions.
+- Requests log the chosen objective alongside the model:
+  `POST ... max_tokens=auto objective=fastest`.
+- `test/models.cjs` covers schema publication, the concrete-model case, the session
+  override, `auto` inheritance and an unknown value.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
