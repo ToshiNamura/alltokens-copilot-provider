@@ -4,6 +4,26 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A `402` from AllTokens now reads as a payment problem instead of a wall of JSON.
+  AllTokens answers a paid model on a key without funds with HTTP 402 and a
+  generic `{"error":{"code":400,"type":"invalid_request"}}` body, which made the
+  failure look like a malformed request. The status now leads the message, the
+  free fallback (`alltokens/free`) is named, and the platform text is kept as a
+  parenthetical footnote. Other error bodies are rendered as `type: message`
+  instead of raw JSON.
+
+### Added
+
+- The API key source and a `sha256` fingerprint are logged on every resolution, and
+  a mismatch between the extension host environment and the Windows user
+  environment is reported once. A key changed with `setx` stays invisible to a
+  running VS Code, because the extension host inherits the environment of the
+  process that launched it — including after a window reload.
+
 ## [0.7.2] - 2026-12-09
 
 ### Fixed

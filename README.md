@@ -182,7 +182,9 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | Symptom | What to check |
 |---|---|
 | `HTTP 401 Invalid API key` | The key is missing or wrong — run **AllTokens: Set API Key**, or check `ALLTOKENS_API_KEY`. |
-| `HTTP 402 Insufficient balance` | Paid models need a positive AllTokens balance; `:free` models work at zero cost. |
+| `HTTP 402 Insufficient balance` | Paid models need a positive AllTokens balance; `:free` models work at zero cost. AllTokens sometimes labels this body `invalid_request` — the status is the cause. |
+| A new `ALLTOKENS_API_KEY` has no effect | Quit and start VS Code again: the extension host keeps the environment of the shell that launched VS Code, and a window reload reuses it. The log then warns that the running value differs from the Windows user environment, with both keys shown as `sha256` fingerprints. |
+| `BYOK models are disabled by policy` | This comes from the Copilot agent host, not from the extension: VS Code disables BYOK when it cannot fetch a Copilot token (the log shows `CAPI models request failed: 403 forbidden`). Sign out of GitHub in VS Code and sign in again, or check the Copilot plan.
 | Model is missing from the picker | The model list is empty by default — add one with **AllTokens: Add Model**. |
 | Price or description is missing | The catalog did not return it; run **AllTokens: Refresh Models**. |
 | Answer stops mid-sentence at a round number | An output limit is configured: set `alltokens.maxOutputTokens` to `0` (default) and remove `maxOutputTokens` from the model entry in `alltokens.models`. The extension then sends no `max_tokens` and the model decides. |

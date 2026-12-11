@@ -35,7 +35,7 @@ Module._load = function (request, parent, isMain) {
 };
 
 const { buildRequestHeaders } = require(path.join(__dirname, '..', 'out', 'client', 'headers.js'));
-const { createHttpError } = require(path.join(__dirname, '..', 'out', 'client', 'error.js'));
+const { createHttpError, parsePlatformError } = require(path.join(__dirname, '..', 'out', 'client', 'error.js'));
 const { fetchCatalog } = require(path.join(__dirname, '..', 'out', 'client', 'catalog.js'));
 const { AllTokensClient } = require(path.join(__dirname, '..', 'out', 'client', 'core.js'));
 
@@ -106,6 +106,29 @@ async function main() {
 	assert.ok(createHttpError(429, 'Too Many Requests', '{}').message.includes('Rate limit'));
 	assert.ok(createHttpError(503, 'Service Unavailable', '{}').message.includes('server error'));
 	assert.strictEqual(createHttpError(400, 'Bad Request', 'bad request').message, 'AllTokens HTTP 400: bad request');
+
+	// AllTokens answers a paid model on a key without funds with 402 and a generic
+	// `invalid_request` body: the payment verdict must lead, the body is a footnote.
+	const payment = createHttpError(
+		402,
+		'Payment Required',
+		'{"error":{"code":400,"type":"invalid_request","message":"The request contains invalid parameters."}}',
+	);
+	assert.ok(payment.message.startsWith('AllTokens HTTP 402 — '), 'the payment verdict comes first');
+	assert.ok(payment.message.includes('Insufficient AllTokens balance'), 'the cause is named as balance');
+	assert.ok(payment.message.includes('alltokens/free'), 'the free fallback is offered');
+	assert.ok(payment.message.includes('platform said: invalid_request: The request contains invalid parameters.'),
+		'the platform body is kept as a readable footnote');
+
+	// A real JSON error body is rendered without the braces.
+	assert.strictEqual(
+		createHttpError(400, 'Bad Request', '{"error":{"code":400,"type":"request_failed","message":"Failed to process the request to the model."}}').message,
+		'AllTokens HTTP 400: request_failed: Failed to process the request to the model.',
+	);
+	assert.deepStrictEqual(parsePlatformError('{"error":{"type":"insufficient_balance","message":"Insufficient balance to complete the request."}}'),
+		{ type: 'insufficient_balance', message: 'Insufficient balance to complete the request.' });
+	assert.strictEqual(parsePlatformError('not json'), undefined);
+	assert.strictEqual(parsePlatformError('{"ok":true}'), undefined);
 
 	// ---- catalog ----
 	let catalogRequest;
