@@ -45,6 +45,24 @@ name or capability, and stores the model with its real context window, output
 limit, tool/vision flags and price. **AllTokens: Remove Model** removes one or
 several at once — an empty list is a valid state.
 
+The list is extension state, so it lives in the extension's own file rather than in
+`settings.json`:
+
+| OS | Path |
+|---|---|
+| Windows | `%APPDATA%\Code\User\globalStorage\toshinamura.alltokens-copilot-provider\models.json` |
+| macOS | `~/Library/Application Support/Code/User/globalStorage/toshinamura.alltokens-copilot-provider/models.json` |
+| Linux | `~/.config/Code/User/globalStorage/toshinamura.alltokens-copilot-provider/models.json` |
+
+The file is versioned (`{"version": 1, "models": [...]}`), written atomically
+(temp file + rename) and watched by every window, so adding a model in one window
+refreshes the picker in the others. An unexpected JSON value is repaired by the
+next write; the previous `alltokens.models` setting is imported once and then
+removed. An entry keeps its id, name, limits, capability flags and price — the
+catalog description is not stored, because it is never displayed.
+**AllTokens: Open Models File** opens the file in the editor (and creates it when
+it was deleted by hand).
+
 ### Informative picker entries
 
 The picker and its tooltip are built like the DeepSeek provider's entries:
@@ -158,6 +176,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | **AllTokens: Clear API Key** | Removes the stored key. |
 | **AllTokens: Test Connection** | Calls `GET /models` and reports the model count. |
 | **AllTokens: Set Thinking Level** | Picks Low, Medium, High, Max or "as configured" and writes the matching `alltokens.metadata.objective`. |
+| **AllTokens: Open Models File** | Opens `models.json` (the extension's own model list) in the editor; creates it if it is missing. |
 | **AllTokens: Refresh Models** | Re-reads the catalog and re-publishes the picker entries. |
 | **AllTokens: Show Logs** | Opens the `AllTokens` output channel. |
 | **AllTokens: Open Guide** | Opens the walkthrough. |
@@ -167,7 +186,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | Setting | Default | Description |
 |---|---|---|
 | `alltokens.baseUrl` | `https://api.alltokens.ru/api/v1` | OpenAI-compatible API base URL. |
-| `alltokens.models` | routing models | Configured models. Unset shows `alltokens/auto`, `alltokens/auto-code`, `alltokens/pareto-code`, `alltokens/free`; an explicit empty array shows nothing. Managed by the add/remove commands. |
+| `alltokens.models` | routing models | **Legacy.** Imported once into the extension's `models.json` and then removed from settings. Use **AllTokens: Add Model** / **AllTokens: Remove Model** — the file lives in the extension's global storage folder. |
 | `alltokens.requestTimeoutMs` | `180000` | Inactivity timeout: aborts only when the model sends nothing for this long. Long streams are not cut. |
 | `alltokens.maxOutputTokens` | `0` | `max_tokens` sent for every model. `0` sends no limit and lets the model decide. |
 | `alltokens.subagentTools` | `allow` | `allow` forwards `task` and `search_code_subagent`, so delegation works. `hide` drops them when an agent definition keeps asking for a model id that does not exist. |

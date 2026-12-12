@@ -8,8 +8,18 @@
  */
 
 const assert = require('assert');
+const fs = require('fs');
 const Module = require('module');
+const os = require('os');
 const path = require('path');
+
+/** Model list now lives in the extension's own file; each run gets a throwaway folder. */
+const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alltokens-models-'));
+process.on('exit', () => {
+	try {
+		fs.rmSync(storeDir, { recursive: true, force: true });
+	} catch { }
+});
 
 class TextPart { constructor(value) { this.value = value; } }
 class PassThrough { }
@@ -87,13 +97,17 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	extension.activate({
 		subscriptions: [],
 		secrets: { get: async () => undefined, store: async () => { }, delete: async () => { } },
+		globalStorageUri: { fsPath: storeDir },
 	});
+
+	const store = require(path.join(__dirname, '..', 'out', 'modelStore.js'));
+	const storedIds = () => config.getConfiguredModels().map(model => model.id);
 
 	assert.ok(commands.has('alltokens.addModel'), 'addModel command registered');
 	assert.ok(commands.has('alltokens.removeModel'), 'removeModel command registered');
 	assert.ok(commands.has('alltokens.openGuide'), 'openGuide command registered');
 
-	// An unset setting yields the routing models, so a fresh install is usable.
+	// A fresh install starts with the routing models already written to models.json.
 	let infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(
 		infos.map(info => info.id),
@@ -101,16 +115,18 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		'routing models are published by default',
 	);
 	assert.ok(infos[0].configurationSchema, 'the default Auto entry carries the objective selector');
+	assert.ok(fs.existsSync(path.join(storeDir, 'models.json')), 'the extension owns its model file');
 
 	// An explicit empty list stays empty.
-	settings.models = [];
+	store.writeModels([]);
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos, [], 'an explicitly empty list must stay empty');
 
 	// Adding a model to the list deduplicates by id.
-	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000, description: 'Catalog description that must not reach the picker' });
+	const model = models.normalizeModel({ id: 'meta/muse-ember-1.1:free', name: 'Muse', contextWindow: 1000000, maxOutputTokens: 8000, description: 'Catalog description that is no longer kept' });
 	assert.strictEqual(model.maxInputTokens, 992000);
 	assert.strictEqual(model.requestMaxTokens, 8000, 'an explicit limit is sent as max_tokens');
+	assert.ok(!('description' in model), 'the catalog description is not part of a configured model');
 	let list = models.addModelToList([], model);
 	assert.strictEqual(list.length, 1);
 	list = models.addModelToList(list, model);
@@ -157,7 +173,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(perModel.requestMaxTokens, 8000);
 
 	// Configured models are published, limits are derived.
-	settings.models = [model];
+	store.writeModels([model]);
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos.map(info => info.id), ['meta/muse-ember-1.1:free'],
 		'no alias entry by default: VS Code lists every entry of a third-party provider');
@@ -226,7 +242,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 
 	assert.deepStrictEqual(routing.normalizeMetadata({ objective: 'wrong', allowed_models: [], provider_policy: 'x' }), {},
 		'invalid routing values are dropped instead of sent');
-	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	store.writeModels([{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }]);
 	chatBody = undefined;
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	await provider.provideLanguageModelChatResponse(
@@ -245,7 +261,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	delete settings.metadata;
 
 	// The picker panel selector: published only for routing models.
-	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	store.writeModels([{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }]);
 	settings.metadata = { objective: 'cheapest' };
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	const autoInfo = infos.find(info => info.id === 'alltokens/auto');
@@ -311,7 +327,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		{ objective: 'fastest' }, 'a raw objective is still accepted');
 	assert.deepStrictEqual(await sendWith({ tools: [], modelOptions: { reasoningEffort: 'nonsense' } }),
 		{ objective: 'cheapest' }, 'an unknown value falls back to the setting');
-	settings.models = [{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }];
+	store.writeModels([{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }]);
 	delete settings.metadata;
 
 	// Catalog entry -> stored model shape.
@@ -333,7 +349,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.ok(items[0].description.includes('tools'));
 
 	// Removing every configured model empties the picker; no defaults come back.
-	settings.models = [];
+	store.writeModels([]);
 	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 	assert.deepStrictEqual(infos, []);
 

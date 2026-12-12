@@ -1,12 +1,78 @@
 import vscode from 'vscode';
-import { getConfiguredModels, getMaxOutputTokens, updateConfiguredModels } from './config';
+import {
+	getConfiguration,
+	getConfiguredModels,
+	getMaxOutputTokens,
+	readModelsSetting,
+	updateConfiguredModels,
+} from './config';
 import {
 	DEFAULT_ROUTING_MODELS,
 	LEGACY_DEFAULT_MAX_OUTPUT_TOKENS,
 	ROUTING_SEED_STATE_KEY,
 } from './consts';
+import { errorMessage } from './json';
 import { logger } from './logger';
+import { getModelStorePath, hasModelStore, modelsHaveDescriptions, readModels, writeModels } from './modelStore';
 import type { StoredModel } from './types';
+
+/**
+ * Drops the catalog `description` from models saved by an earlier version.
+ *
+ * The field was never displayed after descriptions were removed from the picker, so
+ * it only bloated `models.json`. New entries no longer carry it; this cleans a list
+ * that already does, so the file shrinks without the user touching it.
+ */
+export async function dropModelDescriptions(): Promise<boolean> {
+	if (!hasModelStore() || !modelsHaveDescriptions()) {
+		return false;
+	}
+	writeModels(readModels());
+	logger.info(`Removed stored model descriptions from ${getModelStorePath()}`);
+	return true;
+}
+
+/**
+ * Moves the model list from `settings.json` into the extension's own file once.
+ *
+ * A pre-store installation keeps its models in `alltokens.models`; that setting is
+ * imported and then removed, so the file is the single source of truth. A fresh
+ * install gets the routing models written out, which makes "no models" an explicit
+ * empty list instead of "the setting was never written".
+ */
+export async function migrateModelsToStore(): Promise<boolean> {
+	if (hasModelStore()) {
+		return false;
+	}
+	const legacy = readModelsSetting();
+	const imported = Array.isArray(legacy);
+	const models: StoredModel[] = imported
+		? legacy.filter((entry): entry is StoredModel => Boolean(entry) && typeof entry === 'object')
+		: DEFAULT_ROUTING_MODELS.map(model => ({ ...model }));
+
+	try {
+		writeModels(models);
+	} catch (error) {
+		logger.error(`Model file could not be created: ${error instanceof Error ? error.message : String(error)}`);
+		return false;
+	}
+
+	if (imported) {
+		try {
+			await getConfiguration().update('models', undefined, vscode.ConfigurationTarget.Global);
+			logger.info(
+				`Imported ${models.length} model(s) from the alltokens.models setting into ${getModelStorePath()}`,
+			);
+		} catch (error) {
+			// The file already holds the models, so the import is not repeated; a stale
+			// setting is then ignored, because the file is authoritative.
+			logger.warn(`The alltokens.models setting could not be cleared: ${errorMessage(error)}`);
+		}
+	} else {
+		logger.info(`Created ${getModelStorePath()} with ${models.length} default model(s)`);
+	}
+	return true;
+}
 
 /**
  * Adds the routing models to an existing configuration once.

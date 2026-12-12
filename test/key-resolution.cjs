@@ -13,6 +13,15 @@
 const Module = require('module');
 const path = require('path');
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+
+const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alltokens-key-'));
+process.on('exit', () => {
+	try {
+		fs.rmSync(storeDir, { recursive: true, force: true });
+	} catch { }
+});
 
 class TextPart { constructor(value) { this.value = value; } }
 class PassThrough { }
@@ -103,6 +112,7 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		subscriptions: [],
 		secrets: { get: async () => undefined, store: async () => { }, delete: async () => { } },
 		globalState: { get: () => undefined, update: async () => { } },
+		globalStorageUri: { fsPath: storeDir },
 	});
 
 	const infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);

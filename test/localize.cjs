@@ -10,7 +10,15 @@
 const assert = require('assert');
 const fs = require('fs');
 const Module = require('module');
+const os = require('os');
 const path = require('path');
+
+const storeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alltokens-localize-'));
+process.on('exit', () => {
+	try {
+		fs.rmSync(storeDir, { recursive: true, force: true });
+	} catch { }
+});
 
 // ---------------------------------------------------------------- nls coverage
 const root = path.join(__dirname, '..');
@@ -111,6 +119,7 @@ const extension = require(path.join(root, 'out', 'extension.js'));
 	extension.activate({
 		subscriptions: [],
 		secrets: { get: async () => undefined, store: async () => { }, delete: async () => { } },
+		globalStorageUri: { fsPath: storeDir },
 	});
 
 	await commands.get('alltokens.setApiKey')();

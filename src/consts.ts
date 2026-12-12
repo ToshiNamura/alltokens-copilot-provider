@@ -41,6 +41,12 @@ export const DEFAULT_ROUTING_MODELS: readonly StoredModel[] = [
 /** memento key: routing models are seeded once, so a later removal sticks. */
 export const ROUTING_SEED_STATE_KEY = 'alltokens.seededRoutingModels';
 
+/** Model list owned by the extension, stored in `globalStorageUri`. */
+export const MODEL_STORE_FILE = 'models.json';
+
+/** Schema version of `models.json`, so a future format can be migrated. */
+export const MODEL_STORE_VERSION = 1;
+
 /** VS Code configuration section for every setting of this extension. */
 export const CONFIG_SECTION = 'alltokens';
 

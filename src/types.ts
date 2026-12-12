@@ -13,7 +13,6 @@ export interface StoredModel {
 	contextWindow?: unknown;
 	toolCalling?: unknown;
 	vision?: unknown;
-	description?: unknown;
 	inputPrice?: unknown;
 	outputPrice?: unknown;
 	/** Routing metadata for this model; merged over the global `alltokens.metadata`. */
@@ -31,7 +30,6 @@ export interface ConfiguredModel {
 	readonly requestMaxTokens?: number;
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
-	readonly description?: string;
 	readonly inputPrice?: number;
 	readonly outputPrice?: number;
 	/** AllTokens routing metadata sent with this model's requests. */
@@ -53,7 +51,6 @@ export interface CatalogEntry {
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
 	readonly modalities: readonly string[];
-	readonly description: string;
 	readonly pricing?: CatalogPricing;
 }
 

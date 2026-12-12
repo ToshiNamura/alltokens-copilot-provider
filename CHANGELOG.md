@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The catalog `description` is no longer stored with a model. It was never shown
+  after descriptions were dropped from the picker, so it only bloated `models.json`
+  (one paragraph per entry). New entries no longer carry it, `models.json` is
+  cleaned of the field on every read and write, and a list saved by an earlier
+  version is rewritten without it on activation.
+- The model list moved out of `settings.json` into the extension's own
+  `models.json` under `globalStorageUri`. The list is state that the Add/Remove
+  commands rewrite on every change, so it no longer pollutes user settings, is not
+  synchronised between machines, and cannot be broken by a hand-edited
+  `settings.json`. The file is versioned (`{"version": 1, "models": [...]}`) and
+  written atomically (temp file + rename).
+- A pre-existing `alltokens.models` setting is imported into the file on the first
+  activation and then removed from settings, so the file is the single source of
+  truth. A fresh install gets the routing models written out, which makes "no
+  models" an explicit empty list. The file is watched, so adding a model in one
+  window refreshes the picker in the others.
+
 ### Fixed
 
 - A `402` from AllTokens now reads as a payment problem instead of a wall of JSON.
@@ -23,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   environment is reported once. A key changed with `setx` stays invisible to a
   running VS Code, because the extension host inherits the environment of the
   process that launched it — including after a window reload.
+
+### Added
+
+- **AllTokens: Open Models File** opens the extension's `models.json` in the editor
+  (creating it from the current list when it was deleted by hand), so the stored
+  list can be inspected or corrected without hunting for the global storage folder.
 
 ## [0.7.2] - 2026-12-09
 

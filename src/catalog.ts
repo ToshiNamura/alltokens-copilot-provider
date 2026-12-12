@@ -8,7 +8,6 @@ interface RawCatalogEntry {
 	top_provider?: { max_completion_tokens?: unknown } | null;
 	supported_parameters?: unknown;
 	architecture?: { input_modalities?: unknown } | null;
-	description?: unknown;
 	pricing?: { prompt?: unknown; completion?: unknown } | null;
 }
 
@@ -42,7 +41,6 @@ export function mapCatalogEntry(entry: unknown): CatalogEntry | undefined {
 		toolCalling: parameters.includes('tools'),
 		vision: modalities.includes('image'),
 		modalities,
-		description: typeof raw.description === 'string' ? raw.description.trim() : '',
 		pricing: raw.pricing && typeof raw.pricing === 'object'
 			? {
 				prompt: Number(raw.pricing.prompt) || 0,

@@ -1,5 +1,6 @@
 import vscode from 'vscode';
 import { CONFIG_SECTION, DEFAULT_BASE_URL, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_ROUTING_MODELS } from './consts';
+import { getModelStorePath, hasModelStore, readModels, writeModels } from './modelStore';
 import type { SubagentToolMode } from './provider/convert';
 import { normalizeMetadata, type RoutingMetadata } from './routing';
 import type { StoredModel } from './types';
@@ -103,12 +104,17 @@ export function getRequestHeaders(): Record<string, string> {
 /**
  * Raw configured models; entries are validated later by `normalizeModel`.
  *
- * An unset `alltokens.models` yields the routing models, so a fresh install has a
- * usable Auto entry with the objective selector. An explicit empty array stays
- * empty: "no models" is still a valid, intentional state.
+ * The list lives in the extension's own `models.json` (see `modelStore`). Until
+ * that file exists — the first activation after an upgrade, or a host without a
+ * storage folder — the legacy `alltokens.models` setting is read instead, and a
+ * setting that was never written yields the routing models, so a fresh install has
+ * a usable Auto entry with the objective selector.
  */
 export function getConfiguredModels(): StoredModel[] {
-	const value = getConfiguration().get<unknown>('models');
+	if (hasModelStore()) {
+		return readModels();
+	}
+	const value = readModelsSetting();
 	if (value === undefined) {
 		return DEFAULT_ROUTING_MODELS.map(model => ({ ...model }));
 	}
@@ -118,12 +124,16 @@ export function getConfiguredModels(): StoredModel[] {
 	return value.filter((entry): entry is StoredModel => Boolean(entry) && typeof entry === 'object');
 }
 
-/** Whether `alltokens.models` was ever written; an unset setting uses the defaults. */
-export function isModelsSettingUnset(): boolean {
-	return getConfiguration().get<unknown>('models') === undefined;
+/** Raw `alltokens.models` value, kept only so the store can import it once. */
+export function readModelsSetting(): unknown {
+	return getConfiguration().get<unknown>('models');
 }
 
 export async function updateConfiguredModels(models: readonly StoredModel[]): Promise<void> {
+	if (getModelStorePath()) {
+		writeModels(models);
+		return;
+	}
 	await getConfiguration().update('models', models, vscode.ConfigurationTarget.Global);
 }
 

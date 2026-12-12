@@ -241,7 +241,6 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			...(entry.maxOutputTokens ? { maxOutputTokens: entry.maxOutputTokens } : {}),
 			toolCalling: entry.toolCalling,
 			vision: entry.vision,
-			description: entry.description || undefined,
 			inputPrice: entry.pricing && entry.pricing.prompt > 0 ? entry.pricing.prompt : undefined,
 			outputPrice: entry.pricing && entry.pricing.completion > 0 ? entry.pricing.completion : undefined,
 		};

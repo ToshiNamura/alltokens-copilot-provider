@@ -207,7 +207,6 @@ export function normalizeModel(
 		requestMaxTokens,
 		toolCalling: raw.toolCalling !== false,
 		vision: raw.vision === true,
-		description: typeof raw.description === 'string' ? raw.description.trim() : undefined,
 		inputPrice: Number(raw.inputPrice) > 0 ? Number(raw.inputPrice) : undefined,
 		outputPrice: Number(raw.outputPrice) > 0 ? Number(raw.outputPrice) : undefined,
 		...(isEmptyMetadata(metadata) ? {} : { metadata }),

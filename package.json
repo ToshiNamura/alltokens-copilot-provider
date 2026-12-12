@@ -41,7 +41,7 @@
 		"clean": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\"",
 		"compile": "npm run clean && tsc -p ./",
 		"watch": "tsc -w -p ./",
-		"test": "npm run compile && node test/models.cjs && node test/commands.cjs && node test/localize.cjs && node test/key-resolution.cjs && node test/client.cjs && node test/migration.cjs",
+		"test":  "npm run compile && node test/models.cjs && node test/commands.cjs && node test/localize.cjs && node test/key-resolution.cjs && node test/client.cjs && node test/migration.cjs && node test/model-store.cjs",
 		"vscode:prepublish": "npm run compile",
 		"package": "npm run compile && node -e \"require('node:fs').mkdirSync('dist', { recursive: true })\" && vsce package -o dist/",
 		"publish": "vsce publish"
@@ -138,6 +138,10 @@
 			{
 				"command": "alltokens.showLogs",
 				"title": "%command.showLogs%"
+			},
+			{
+				"command": "alltokens.openModelsFile",
+				"title": "%command.openModelsFile%"
 			},
 			{
 				"command": "alltokens.openGuide",

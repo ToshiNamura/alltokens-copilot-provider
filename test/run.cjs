@@ -112,6 +112,7 @@ async function run() {
 	const context = {
 		subscriptions: [],
 		secrets: { get: async () => undefined, store: async () => {}, delete: async () => {} },
+		globalStorageUri: { fsPath: require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'alltokens-run-')) },
 	};
 	extension.activate(context);
 	const provider = registered.provider;

@@ -1,6 +1,8 @@
 import vscode from 'vscode';
+import { errorMessage } from '../json';
 import { logger } from '../logger';
-import { migrateLegacyOutputLimit, seedRoutingModels } from '../migrations';
+import { configureModelStore } from '../modelStore';
+import { migrateLegacyOutputLimit, migrateModelsToStore, seedRoutingModels, dropModelDescriptions } from '../migrations';
 import { registerCommands } from './commands';
 import { registerProvider } from './provider';
 
@@ -9,24 +11,22 @@ export function activate(context: vscode.ExtensionContext): void {
 		(context.extension as { packageJSON?: { version?: unknown } } | undefined)?.packageJSON?.version ?? 'unknown',
 	);
 	logger.info(`AllTokens provider activating, version=${version}`);
+	// The model file must be known before the first publish, because the picker is
+	// built synchronously from it.
+	configureModelStore(context);
 	const provider = registerProvider(context);
 	registerCommands(context, provider);
 
-	void seedRoutingModels(context)
-		.then(changed => {
-			if (changed) {
+	void migrateModelsToStore()
+		.then(async created => {
+			const seeded = await seedRoutingModels(context);
+			const trimmed = await migrateLegacyOutputLimit();
+			const cleaned = await dropModelDescriptions();
+			if (created || seeded || trimmed || cleaned) {
 				provider.refresh();
 			}
 		})
-		.catch(error => logger.warn('Routing model seed failed', error));
-
-	void migrateLegacyOutputLimit()
-		.then(changed => {
-			if (changed) {
-				provider.refresh();
-			}
-		})
-		.catch(error => logger.warn('Output limit migration failed', error));
+		.catch(error => logger.warn(`Model migration failed: ${errorMessage(error)}`));
 
 	logger.info('AllTokens provider activated');
 }
