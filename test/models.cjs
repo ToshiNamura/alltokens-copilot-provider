@@ -86,6 +86,7 @@ const tokens = require(path.join(__dirname, '..', 'out', 'provider', 'tokens.js'
 const convert = require(path.join(__dirname, '..', 'out', 'provider', 'convert.js'));
 const routing = require(path.join(__dirname, '..', 'out', 'routing.js'));
 const config = require(path.join(__dirname, '..', 'out', 'config.js'));
+const requestKind = require(path.join(__dirname, '..', 'out', 'provider', 'requestKind.js'));
 const token = { isCancellationRequested: false, onCancellationRequested: () => new Disposable() };
 
 (async () => {
@@ -140,6 +141,35 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(tokens.estimateTokens('abcdefgh', 4), 2);
 	assert.ok(tokens.updateCharsPerToken(4, 1000, 200) > 4, 'ratio must follow the API usage');
 	assert.strictEqual(tokens.updateCharsPerToken(4, 0, 1), 4, 'missing request data must not change the ratio');
+
+	// Every part type counts: tool calls, tool results and images used to count as 0,
+	// so the host believed the conversation was smaller than it was.
+	const toolCallMessage = {
+		role: 2,
+		content: [{ callId: 'call_1', name: 'read_file', input: { path: 'a'.repeat(40) } }],
+	};
+	assert.ok(tokens.estimateMessageTokens(toolCallMessage, 4) > 10,
+		'a tool call contributes its id, name and arguments');
+	assert.ok(tokens.estimateMessageTokens({
+		role: 1,
+		content: [new TextPart('ok'), { callId: 'call_1', content: [new TextPart('b'.repeat(400))] }],
+	}, 4) > 100, 'a tool result contributes its nested text');
+	assert.strictEqual(tokens.estimateMessageTokens({ role: 1, content: [{ mimeType: 'image/png', data: new Uint8Array(40000) }] }, 4),
+		384, 'an image has a fixed weight, not one derived from its byte size');
+	assert.strictEqual(tokens.estimateMessageTokens('abcdefgh', 4), 2);
+
+	// Copilot's own helper requests are recognised, so they can skip the strong model.
+	const classify = (system, extra = {}) => requestKind.classifyRequest({
+		messages: [{ role: 1, content: [new TextPart(system)], ...extra }],
+		tools: extra.tools,
+	});
+	assert.strictEqual(classify('You are an expert in crafting ultra-compact titles for chats'), 'chat-title');
+	assert.strictEqual(classify('You are an AI programming assistant, helping a software developer to come with the best git commit message for their code changes.'), 'git-commit-message');
+	assert.strictEqual(classify('You are a distinguished software engineer.'), 'rename-suggestions');
+	assert.strictEqual(classify('You are a background task tracker'), 'todo-tracker');
+	assert.strictEqual(classify('You are an expert AI programming assistant in VS Code'), 'main-agent');
+	assert.ok(requestKind.isUtilityRequest('chat-title'), 'a chat title is a utility request');
+	assert.ok(!requestKind.isUtilityRequest('main-agent'), 'the main agent is not');
 
 	// Subagent launchers are forwarded by default (delegation works), and hidden on demand.
 	const offeredTools = [
@@ -329,6 +359,47 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		{ objective: 'cheapest' }, 'an unknown value falls back to the setting');
 	store.writeModels([{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }]);
 	delete settings.metadata;
+
+	// Copilot's helper requests are answered by the cheap end of the router, so the
+	// strong model picked for the conversation is not spent on chat titles.
+	const TITLE_PROMPT = 'You are an expert in crafting ultra-compact titles for chats';
+	const sendUtility = async (options = {}) => {
+		chatBody = undefined;
+		await provider.provideLanguageModelChatResponse(
+			autoInfo,
+			[{ role: 1, content: [new TextPart(TITLE_PROMPT)] }],
+			{ tools: [], ...options },
+			{ report: () => { } },
+			token,
+		);
+		return chatBody.metadata;
+	};
+	assert.deepStrictEqual(await sendUtility(), { objective: 'cheapest' },
+		'a background title request uses the cheapest objective');
+	assert.deepStrictEqual(await sendUtility({ modelOptions: { reasoningEffort: 'max' } }), { objective: 'cheapest' },
+		'the utility override wins over the panel level, the request is not a conversation');
+	settings.utilityRequests = 'fastest';
+	assert.deepStrictEqual(await sendUtility(), { objective: 'fastest' }, 'the setting picks the objective');
+	settings.utilityRequests = 'off';
+	assert.deepStrictEqual(await sendUtility(), undefined,
+		'"off" keeps the configured metadata for helper requests');
+	delete settings.utilityRequests;
+
+	// A concrete model ignores metadata, so its request stays untouched.
+	store.writeModels([{ id: 'openai/gpt-6-luna', name: 'GPT-6 Luna', contextWindow: 1000000 }]);
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	chatBody = undefined;
+	await provider.provideLanguageModelChatResponse(
+		infos.find(info => info.id === 'openai/gpt-6-luna'),
+		[{ role: 1, content: [new TextPart(TITLE_PROMPT)] }],
+		{ tools: [] },
+		{ report: () => { } },
+		token,
+	);
+	assert.strictEqual(chatBody.metadata, undefined,
+		'a concrete model is never given a routing objective');
+	store.writeModels([{ id: 'alltokens/auto', name: 'Auto', contextWindow: 200000 }]);
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
 
 	// Catalog entry -> stored model shape.
 	const mapped = catalog.mapCatalogEntry({

@@ -72,6 +72,25 @@ export function getRoutingMetadata(): RoutingMetadata {
 	return normalizeMetadata(getConfiguration().get<unknown>('metadata'));
 }
 
+/** Objectives a background helper request may be routed with. */
+export const UTILITY_OBJECTIVES = ['cheapest', 'fastest'] as const;
+
+export type UtilityObjective = (typeof UTILITY_OBJECTIVES)[number];
+
+/**
+ * Objective used for Copilot's own helper requests (titles, commit messages, ...).
+ *
+ * Those requests need no reasoning, so `cheapest` keeps the budget for the real
+ * conversation. `undefined` disables the override.
+ */
+export function getUtilityObjective(): UtilityObjective | undefined {
+	const value = getConfiguration().get<unknown>('utilityRequests');
+	if (value === 'off') {
+		return undefined;
+	}
+	return UTILITY_OBJECTIVES.includes(value as UtilityObjective) ? (value as UtilityObjective) : 'cheapest';
+}
+
 /** Writes or clears `alltokens.metadata.objective`, keeping the other keys. */
 export async function updateRoutingObjective(objective: string | undefined): Promise<void> {
 	const current = getConfiguration().get<unknown>('metadata');

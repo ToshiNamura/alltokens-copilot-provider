@@ -11,6 +11,7 @@ import {
 	getRoutingMetadata,
 	getSubagentToolsMode,
 	getTimeoutMs,
+	getUtilityObjective,
 	updateConfiguredModels,
 	updateRoutingObjective,
 } from '../config';
@@ -26,6 +27,7 @@ import {
 	catalogQuickPickItems,
 	findModel,
 	getConfiguredObjective,
+	isRoutingModel,
 	normalizeModel,
 	removeModelsFromList,
 	toChatInfo,
@@ -35,7 +37,8 @@ import {
 } from './models';
 import { streamChatResponse } from './stream';
 import { ROUTING_OBJECTIVES } from '../routing';
-import { countRequestChars, estimateTokens, extractText, updateCharsPerToken } from './tokens';
+import { classifyRequest, isUtilityRequest } from './requestKind';
+import { countRequestChars, estimateMessageTokens, updateCharsPerToken } from './tokens';
 
 export type { ModelPickerChatInformation } from './models';
 
@@ -55,6 +58,42 @@ function logHiddenSubagentTools(names: readonly string[]): void {
 
 function storedModelsWithId(): StoredModelWithId[] {
 	return getConfiguredModels().filter((item): item is StoredModelWithId => typeof item.id === 'string');
+}
+
+const utilityKindsLogged = new Set<string>();
+
+/**
+ * Routes Copilot's own helper requests to the cheap end of the router.
+ *
+ * Titles, commit messages and the like need no reasoning, and the host sends them
+ * with the same model the user picked, so they would otherwise burn the strong model
+ * on formatting. Only routing models can act on it — a concrete model ignores
+ * `metadata` — so the objective is left alone for those.
+ */
+function applyUtilityObjective(
+	modelId: string,
+	messages: readonly vscode.LanguageModelChatRequestMessage[],
+	tools: readonly vscode.LanguageModelChatTool[] | undefined,
+	metadata: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+	if (!isRoutingModel(modelId)) {
+		return metadata;
+	}
+	const utilityObjective = getUtilityObjective();
+	if (!utilityObjective) {
+		return metadata;
+	}
+	const kind = classifyRequest({ messages, tools });
+	if (!isUtilityRequest(kind)) {
+		return metadata;
+	}
+	if (!utilityKindsLogged.has(kind)) {
+		utilityKindsLogged.add(kind);
+		logger.info(
+			`Background request "${kind}" is routed with objective=${utilityObjective}; set alltokens.utilityRequests to "off" to keep the configured objective.`,
+		);
+	}
+	return { ...(metadata ?? {}), objective: utilityObjective };
 }
 
 /**
@@ -139,6 +178,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		const metadata = objective
 			? { ...(model.metadata ?? {}), objective }
 			: model.metadata;
+		const utilityMetadata = applyUtilityObjective(model.id, messages, options.tools, metadata);
 		const subagentTools = getSubagentToolsMode();
 		if (subagentTools === 'hide') {
 			const hidden = findSubagentTools(options.tools);
@@ -162,7 +202,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				tools: convertTools(options.tools, subagentTools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
-				metadata,
+				metadata: utilityMetadata,
 			},
 			progress,
 			token,
@@ -177,7 +217,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		text: string | vscode.LanguageModelChatRequestMessage,
 		_token: vscode.CancellationToken,
 	): Promise<number> {
-		return estimateTokens(extractText(text), this.charsPerToken);
+		return estimateMessageTokens(text, this.charsPerToken);
 	}
 
 	// ---- Command handlers ----

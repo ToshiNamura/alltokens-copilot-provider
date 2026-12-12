@@ -204,7 +204,8 @@ function objectivePart(metadata: Record<string, unknown> | undefined): string {
 	return typeof objective === 'string' && objective ? ` objective=${objective}` : '';
 }
 
-function createTimeoutError(idleTimeoutMs: number): Error {	const seconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
+function createTimeoutError(idleTimeoutMs: number): Error {
+	const seconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
 	const message = `AllTokens: no data received for ${seconds}s, request aborted. ${t('errorTimeout')}`;
 	logger.error(message);
 	return new Error(message);
@@ -220,11 +221,20 @@ function logCompletion(
 	const tokens = usage && typeof usage.completion_tokens === 'number'
 		? `completion_tokens=${usage.completion_tokens}`
 		: 'completion_tokens=unknown';
+	const promptPart = usage && typeof usage.prompt_tokens === 'number'
+		? ` prompt_tokens=${usage.prompt_tokens}`
+		: '';
+	// Cached prompt tokens are billed at a lower rate, so a hit rate in the log shows
+	// whether the stable prefix is actually being reused between turns.
+	const cached = usage?.prompt_tokens_details?.cached_tokens;
+	const cachePart = typeof cached === 'number' && cached > 0 && usage && usage.prompt_tokens
+		? ` cached=${cached} (${Math.round((cached / usage.prompt_tokens) * 100)}%)`
+		: '';
 	const routedPart = routed && routed.model
 		? ` routed=${routed.model}${routed.provider ? ` via ${routed.provider}` : ''}`
 		: '';
 	logger.info(
-		`stream finished model=${request.model}${routedPart} finish=${finishReason ?? 'unknown'} ${tokens}`,
+		`stream finished model=${request.model}${routedPart} finish=${finishReason ?? 'unknown'} ${tokens}${promptPart}${cachePart}`,
 	);
 }
 

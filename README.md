@@ -76,6 +76,28 @@ The picker and its tooltip are built like the DeepSeek provider's entries:
   the price is visible in the local picker only;
 - warning icon and "API key required" when no key is configured.
 
+### Spending less on the same work
+
+Two things keep a conversation from burning tokens it does not need:
+
+- **Helper requests go cheap.** Copilot Chat asks the model for a chat title, a
+  commit message, a branch name, rename suggestions, a todo list, progress messages,
+  prompt categorisation and settings lookup. Those are formatting jobs, so the
+  provider recognises them by their system prompt and sends
+  `metadata.objective: cheapest` — the router then answers with the cheapest model
+  that fits instead of the strong one you picked for the conversation. Only routing
+  models can act on it (a concrete model ignores `metadata`); set
+  `alltokens.utilityRequests` to `fastest` or `off` to change it.
+- **The context indicator counts every part.** Tool calls, tool results and images
+  contribute to `provideTokenCount`, so the host knows how full the window really is
+  instead of growing the prompt until the API refuses it. Images carry a fixed
+  weight, because byte size says nothing about visual tokens.
+
+The log shows what each turn cost:
+`stream finished model=alltokens/auto routed=openai/gpt-5.4-mini finish=stop completion_tokens=812 prompt_tokens=15420 cached=12000 (78%)`.
+A high `cached` share means the stable prefix is being billed at the cheaper cached
+rate; a low one usually means the system prompt changes between turns.
+
 ### Streaming, thinking and tools
 
 Responses are streamed over SSE: text deltas, `reasoning_content` thinking parts,
@@ -193,6 +215,7 @@ The same flow is available as a walkthrough: **AllTokens: Open Guide**.
 | `alltokens.modelAliases` | `{}` | Extra model ids to publish, mapped to a configured id, for example `{"deepseek-v4-pro": "deepseek/deepseek-v4-pro-0813"}`. |
 | `alltokens.exposeModelAliases` | `false` | Also publish a short id for every model so agent definitions like `gpt-6-luna` resolve. Off by default: VS Code lists every entry of a third-party provider, so aliases would duplicate models in the picker. |
 | `alltokens.metadata` | `{}` | AllTokens routing metadata sent with every request: `objective`, `allowed_models`, `blocked_models`, `provider_policy`. |
+| `alltokens.utilityRequests` | `cheapest` | Objective for Copilot's own helper requests (chat titles, commit messages, branch names, rename suggestions, todo tracker, progress messages, prompt categorisation). Routing models answer them with the cheap end of the catalogue instead of the model you picked for the conversation. `fastest` prefers latency, `off` keeps the configured objective. |
 | `alltokens.requestHeaders` | `{}` | Extra HTTP headers sent with chat and catalog requests (proxies, routing). |
 | `alltokens.apiKey` | `""` | Fallback key, used only when no other source is set. |
 

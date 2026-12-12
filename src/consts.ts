@@ -108,6 +108,9 @@ export const SUBAGENT_TOOL_NAMES: readonly string[] = ['task', 'search_code_suba
 
 export const DEFAULT_CHARS_PER_TOKEN = 4;
 
+/** Fixed weight of one image part: its byte size says nothing about visual tokens. */
+export const IMAGE_PART_TOKENS = 384;
+
 export const MIN_CHARS_PER_TOKEN = 2;
 
 export const MAX_CHARS_PER_TOKEN = 8;

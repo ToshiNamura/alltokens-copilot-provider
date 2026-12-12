@@ -187,6 +187,21 @@
 					],
 					"markdownDescription": "%config.subagentTools%"
 				},
+				"alltokens.utilityRequests": {
+					"type": "string",
+					"default": "cheapest",
+					"enum": [
+						"cheapest",
+						"fastest",
+						"off"
+					],
+					"markdownEnumDescriptions": [
+						"%config.utilityRequests.cheapest%",
+						"%config.utilityRequests.fastest%",
+						"%config.utilityRequests.off%"
+					],
+					"markdownDescription": "%config.utilityRequests%"
+				},
 				"alltokens.modelAliases": {
 					"type": "object",
 					"default": {},

@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Background helper requests are routed to the cheap end of the catalogue. Copilot
+  Chat issues many requests of its own — chat titles, commit messages, branch names,
+  rename suggestions, the todo tracker, progress messages, prompt categorisation and
+  settings resolution — and they used to be answered by the strong model picked for
+  the conversation. The provider now recognises them from their system prompt and
+  sends `metadata.objective` accordingly, which only routing models (`alltokens/*`)
+  can act on. New setting `alltokens.utilityRequests`: `cheapest` (default),
+  `fastest`, `off`.
+- The request log reports prompt-cache reuse:
+  `stream finished model=… finish=stop completion_tokens=… prompt_tokens=… cached=… (N%)`,
+  so a stable prefix billed at the lower cached rate is visible.
+
 ### Changed
 
 - The catalog `description` is no longer stored with a model. It was never shown
@@ -27,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `provideTokenCount` no longer counts tool calls, tool results and images as zero
+  tokens. The host sizes the context indicator and decides when to compact from that
+  number, so a part counting as zero made the conversation look smaller than it was
+  and the prompt kept growing until the API refused it. Images now carry a fixed
+  weight, because byte size says nothing about visual tokens.
 - A `402` from AllTokens now reads as a payment problem instead of a wall of JSON.
   AllTokens answers a paid model on a key without funds with HTTP 402 and a
   generic `{"error":{"code":400,"type":"invalid_request"}}` body, which made the
