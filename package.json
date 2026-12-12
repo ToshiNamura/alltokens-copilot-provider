@@ -2,7 +2,7 @@
 	"name": "alltokens-copilot-provider",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "0.7.2",
+	"version": "0.8.0",
 	"publisher": "toshinamura",
 	"license": "MIT",
 	"icon": "resources/icon.png",
