@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The README is now an index. Features, routing, installation, commands and
+  settings, troubleshooting, and development moved to `docs/` in both languages
+  (`*.en.md` / `*.ru.md`), each with a language switch back to the README. The
+  Marketplace page stays readable instead of unfolding a 300-line manual.
 - The catalog `description` is no longer stored with a model. It was never shown
   after descriptions were dropped from the picker, so it only bloated `models.json`
   (one paragraph per entry). New entries no longer carry it, `models.json` is
