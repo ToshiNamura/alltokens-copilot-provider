@@ -4,7 +4,7 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-13
 
 ### Added
 
@@ -299,11 +299,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   earlier versions (skipped when `alltokens.maxOutputTokens` is set).
 - New `test/migration.cjs`; `test/models.cjs` and `test/client.cjs` cover limit
   resolution and the omitted `max_tokens` field.
-
-## [Unreleased]
-
-### Changed
-
 - READMEs point to the published extension
   (`toshinamura.alltokens-copilot-provider`): Marketplace installation is now the
   primary path, source builds are secondary, and Marketplace version/install
