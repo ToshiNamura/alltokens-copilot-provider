@@ -25,6 +25,9 @@ exposes that choice through a `metadata` object, which the extension forwards as
   **Max**. The choice applies to the current session only; without it the router
   uses `alltokens.metadata`. The levels map to AllTokens objectives:
   `low → cheapest`, `medium → fastest`, `high → balanced`, `max → reliable`.
+- The same selector is published for a concrete model that advertises
+  `reasoning_effort`, but there the level becomes the API parameter instead of an
+  objective — see [Thinking level for reasoning models](features.en.md#thinking-level-for-reasoning-models).
 - **AllTokens: Set Thinking Level** changes the same value from the Command
   Palette, for hosts that do not render a per-model panel for third-party vendors.
   It writes `alltokens.metadata.objective` and leaves the other keys untouched.

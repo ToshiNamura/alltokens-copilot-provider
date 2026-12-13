@@ -13,6 +13,8 @@ export interface StoredModel {
 	contextWindow?: unknown;
 	toolCalling?: unknown;
 	vision?: unknown;
+	/** Whether the model accepts `reasoning_effort`; set from the catalog. */
+	reasoningEffort?: unknown;
 	inputPrice?: unknown;
 	outputPrice?: unknown;
 	/** Routing metadata for this model; merged over the global `alltokens.metadata`. */
@@ -30,6 +32,8 @@ export interface ConfiguredModel {
 	readonly requestMaxTokens?: number;
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
+	/** The catalog lists `reasoning_effort`, so the panel offers the level selector. */
+	readonly reasoningEffort: boolean;
 	readonly inputPrice?: number;
 	readonly outputPrice?: number;
 	/** AllTokens routing metadata sent with this model's requests. */
@@ -50,6 +54,8 @@ export interface CatalogEntry {
 	readonly maxOutputTokens?: number;
 	readonly toolCalling: boolean;
 	readonly vision: boolean;
+	/** The catalog lists `reasoning_effort`, so the panel offers the level selector. */
+	readonly reasoningEffort: boolean;
 	readonly modalities: readonly string[];
 	readonly pricing?: CatalogPricing;
 }
@@ -159,6 +165,8 @@ export interface ChatCompletionRequest {
 	readonly tools?: readonly ApiTool[];
 	readonly temperature?: number;
 	readonly topP?: number;
+	/** Sent as `reasoning_effort` for a model that advertises it. */
+	readonly reasoningEffort?: string;
 	/** AllTokens routing metadata (`objective`, model filters, provider policy). */
 	readonly metadata?: Record<string, unknown>;
 }

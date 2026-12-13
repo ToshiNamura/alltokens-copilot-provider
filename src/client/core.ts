@@ -67,7 +67,7 @@ export class AllTokensClient {
 		armIdleTimer();
 
 		logger.info(
-			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}${objectivePart(request.metadata)}`,
+			`POST ${url} model=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0} max_tokens=${request.maxTokens ?? 'auto'}${request.reasoningEffort ? ` reasoning_effort=${request.reasoningEffort}` : ''}${objectivePart(request.metadata)}`,
 		);
 
 		const handleChunk = (chunk: unknown): void => {
@@ -285,6 +285,10 @@ function buildBody(request: ChatCompletionRequest): Record<string, unknown> {
 	}
 	if (typeof request.topP === 'number') {
 		body.top_p = request.topP;
+	}
+	// Only sent for a model whose catalog entry advertises the parameter.
+	if (request.reasoningEffort) {
+		body.reasoning_effort = request.reasoningEffort;
 	}
 	// AllTokens routing controls: objective, model filters and provider policy.
 	if (request.metadata && Object.keys(request.metadata).length > 0) {

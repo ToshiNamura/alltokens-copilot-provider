@@ -337,6 +337,59 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(priced.name, 'GPT-6 Luna', 'the price is not appended to the model name');
 	assert.ok(priced.infoText.pricing.includes('13 ₽/1M'), 'the price stays in the model card');
 
+	// A reasoning model gets the thinking-level selector instead of a routing one.
+	const reasoningInfo = models.toChatInfo(
+		models.normalizeModel({ id: 'z-ai/glm-5.3-flash', contextWindow: 200000, reasoningEffort: true }),
+		{ hasApiKey: true, baseUrl: 'https://api.example.test' },
+	);
+	const reasoningProperty = reasoningInfo.configurationSchema.properties.reasoningEffort;
+	assert.deepStrictEqual(reasoningProperty.enum, ['low', 'medium', 'high', 'max'],
+		'no `none` item: the harness labels that value itself, and it always reads as "None"');
+	assert.deepStrictEqual(reasoningProperty.enumItemLabels, ['Low', 'Medium', 'High', 'Max']);
+	assert.strictEqual(reasoningProperty.default, 'high', 'High is the default, like Copilot`s own models');
+
+	// The level reaches the API as reasoning_effort, and Auto sends nothing.
+	store.writeModels([{ id: 'z-ai/glm-5.3-flash', name: 'GLM', contextWindow: 200000, reasoningEffort: true }]);
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	const reasonerInfo = infos.find(info => info.id === 'z-ai/glm-5.3-flash');
+	assert.ok(reasonerInfo.configurationSchema, 'the published reasoning model carries the panel');
+	const sendReasoning = async level => {
+		chatBody = undefined;
+		await provider.provideLanguageModelChatResponse(
+			reasonerInfo,
+			[{ role: 1, content: [new TextPart('hi')] }],
+			{ tools: [], modelConfiguration: { reasoningEffort: level } },
+			{ report: () => { } },
+			token,
+		);
+		return chatBody;
+	};
+	assert.strictEqual(await sendReasoning('high').then(body => body.reasoning_effort), 'high', 'the level is forwarded');
+	assert.deepStrictEqual(await sendReasoning('high').then(body => body.metadata), { objective: 'cheapest' },
+		'the level is not turned into a routing objective for a concrete model');
+	assert.strictEqual(await sendReasoning(undefined).then(body => body.reasoning_effort), 'high',
+		'a host that sends no configuration gets the default level');
+	assert.strictEqual(await sendReasoning('nonsense').then(body => body.reasoning_effort), 'high',
+		'an unknown level falls back to the default');
+	assert.strictEqual(await sendReasoning('low').then(body => body.reasoning_effort), 'low', 'an explicit level wins');
+	assert.strictEqual(await sendReasoning('none').then(body => body.reasoning_effort), undefined,
+		'a session left on the removed `none` value sends no parameter');
+
+	// A model without the capability never receives the parameter, even if the panel sends it.
+	store.writeModels([{ id: 'qwen/qwen4-max', name: 'Qwen', contextWindow: 1000000 }]);
+	infos = await provider.provideLanguageModelChatInformation({ silent: false }, token);
+	const plainInfo = infos.find(info => info.id === 'qwen/qwen4-max');
+	assert.strictEqual(plainInfo.configurationSchema, undefined, 'no panel without the capability');
+	chatBody = undefined;
+	await provider.provideLanguageModelChatResponse(
+		plainInfo,
+		[{ role: 1, content: [new TextPart('hi')] }],
+		{ tools: [], modelConfiguration: { reasoningEffort: 'high' } },
+		{ report: () => { } },
+		token,
+	);
+	assert.strictEqual(chatBody.reasoning_effort, undefined,
+		'reasoning_effort is never sent to a model that does not advertise it');
 	// Session choice overrides the configured metadata for that request only.
 	const sendWith = async options => {
 		chatBody = undefined;
@@ -413,6 +466,18 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 	assert.strictEqual(mapped.toolCalling, true);
 	assert.strictEqual(mapped.vision, true);
 	assert.strictEqual(mapped.maxOutputTokens, undefined, 'catalog without a completion limit must not invent one');
+	assert.strictEqual(mapped.reasoningEffort, false, 'a model without reasoning_effort advertises no selector');
+
+	const reasoner = catalog.mapCatalogEntry({
+		id: 'z-ai/glm-5.3-flash',
+		name: 'GLM 5.3 Flash',
+		context_length: 200000,
+		supported_parameters: ['tools', 'reasoning_effort'],
+		architecture: { input_modalities: ['text'] },
+	});
+	assert.strictEqual(reasoner.reasoningEffort, true, 'reasoning_effort in the catalog enables the selector');
+	assert.strictEqual(models.supportsReasoningEffort({ id: 'z-ai/glm-5.3-flash', reasoningEffort: false }, reasoner), true,
+		'the catalog capabilities fill in for a model saved before the flag existed');
 
 	const items = models.catalogQuickPickItems([mapped]);
 	assert.strictEqual(items[0].label, 'qwen/qwen4-max');

@@ -4,6 +4,29 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Concrete models that advertise `reasoning_effort` now get the **Thinking level**
+  selector too: Low / Medium / High / Max, with **High** as the default. The level is
+  forwarded as the `reasoning_effort` request parameter, and it is real — on
+  `z-ai/glm-5.3-flash` the same question costs 156 completion tokens at `low` and 538
+  at `max`. The capability is read from the catalog's `supported_parameters` and
+  written into `models.json` on the first refresh, so models saved by an older
+  version gain the selector without being re-added.
+- The `none` item is not offered: the harness renders that value with its own label
+  (in Russian it reads "Нет") and ignores `enumItemLabels`, so leaving it out of the
+  list is the only way to remove it. A session still holding `none` from an earlier
+  build sends no parameter.
+
+### Fixed
+
+- The panel level is no longer turned into `metadata.objective` for a concrete
+  model. Only a routing model can act on an objective, so the conversion now happens
+  there only; previously picking a level on a concrete model would have sent a
+  meaningless `objective` with the request.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

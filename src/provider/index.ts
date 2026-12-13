@@ -27,9 +27,11 @@ import {
 	catalogQuickPickItems,
 	findModel,
 	getConfiguredObjective,
+	getConfiguredReasoningEffort,
 	isRoutingModel,
 	normalizeModel,
 	removeModelsFromList,
+	supportsReasoningEffort,
 	toChatInfo,
 	type ChatInfoContext,
 	type ModelPickerChatInformation,
@@ -173,8 +175,11 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		const requestMessages = convertMessages(messages);
 		const requestChars = countRequestChars(requestMessages);
 		const modelOptions = (options.modelOptions ?? {}) as Record<string, unknown>;
-		// The picker panel value overrides the configured metadata for this session only.
-		const objective = getConfiguredObjective(options as ResponseOptionsWithConfiguration);
+		// The picker panel value overrides the configured metadata for this session only,
+		// and only a routing model can act on an objective at all.
+		const objective = isRoutingModel(model.id)
+			? getConfiguredObjective(options as ResponseOptionsWithConfiguration)
+			: undefined;
 		const metadata = objective
 			? { ...(model.metadata ?? {}), objective }
 			: model.metadata;
@@ -202,6 +207,9 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 				tools: convertTools(options.tools, subagentTools),
 				temperature: typeof modelOptions.temperature === 'number' ? modelOptions.temperature : undefined,
 				topP: typeof modelOptions.top_p === 'number' ? modelOptions.top_p : undefined,
+				reasoningEffort: supportsReasoningEffort(model, this.catalogCache.get(model.id))
+					? getConfiguredReasoningEffort(options as ResponseOptionsWithConfiguration)
+					: undefined,
 				metadata: utilityMetadata,
 			},
 			progress,
@@ -281,6 +289,7 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 			...(entry.maxOutputTokens ? { maxOutputTokens: entry.maxOutputTokens } : {}),
 			toolCalling: entry.toolCalling,
 			vision: entry.vision,
+			...(entry.reasoningEffort ? { reasoningEffort: true } : {}),
 			inputPrice: entry.pricing && entry.pricing.prompt > 0 ? entry.pricing.prompt : undefined,
 			outputPrice: entry.pricing && entry.pricing.completion > 0 ? entry.pricing.completion : undefined,
 		};
@@ -387,10 +396,47 @@ export class AllTokensProvider implements vscode.LanguageModelChatProvider {
 		try {
 			const catalog = await fetchCatalog(getBaseUrl(), { apiKey, headers: getRequestHeaders() });
 			this.catalogCache.replace(catalog);
+			await this.persistReasoningCapability(catalog);
 			return true;
 		} catch (error) {
 			logger.warn(`Catalog metadata refresh failed: ${errorMessage(error)}`);
 			return false;
+		}
+	}
+
+	/**
+	 * Writes the `reasoning_effort` capability into models stored before it existed.
+	 *
+	 * The picker can fall back to the cached catalog, but the request handler needs the
+	 * flag even on a cold cache, and a model the catalog does not advertise must keep
+	 * the parameter out of its requests. Only a positive answer is stored, and only
+	 * once per model.
+	 */
+	private async persistReasoningCapability(catalog: readonly CatalogEntry[]): Promise<void> {
+		const supported = new Set(catalog.filter(entry => entry.reasoningEffort).map(entry => entry.id));
+		if (supported.size === 0) {
+			return;
+		}
+		const models = storedModelsWithId();
+		let changed = false;
+		const next = models.map(model => {
+			if (model.reasoningEffort !== undefined || !supported.has(model.id)) {
+				return model;
+			}
+			changed = true;
+			return { ...model, reasoningEffort: true };
+		});
+		if (!changed) {
+			return;
+		}
+		try {
+			await updateConfiguredModels(next);
+			logger.info(
+				`Marked ${next.filter(model => model.reasoningEffort === true).length} model(s) as accepting reasoning_effort`,
+			);
+			this.refresh();
+		} catch (error) {
+			logger.warn(`Storing the reasoning capability failed: ${errorMessage(error)}`);
 		}
 	}
 

@@ -40,6 +40,7 @@ export function mapCatalogEntry(entry: unknown): CatalogEntry | undefined {
 		maxOutputTokens,
 		toolCalling: parameters.includes('tools'),
 		vision: modalities.includes('image'),
+		reasoningEffort: parameters.includes('reasoning_effort'),
 		modalities,
 		pricing: raw.pricing && typeof raw.pricing === 'object'
 			? {

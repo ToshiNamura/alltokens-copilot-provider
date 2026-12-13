@@ -89,6 +89,21 @@ export const OBJECTIVE_AUTO = 'auto';
 export const OBJECTIVE_CHOICES: readonly string[] = [...REASONING_LEVELS];
 
 /**
+ * Levels offered for a concrete model that accepts `reasoning_effort`.
+ *
+ * `none` is deliberately absent: the harness labels that value itself (in Russian it
+ * reads "Нет") and ignores our `enumItemLabels`, so the only way to drop that item is
+ * to leave it out of the list. `high` is the default, matching what Copilot uses for
+ * its own models.
+ */
+export const REASONING_CHOICES = [...REASONING_LEVELS] as const;
+
+export type ReasoningChoice = (typeof REASONING_CHOICES)[number];
+
+/** Level sent when the user has not chosen one. */
+export const DEFAULT_REASONING_LEVEL: ReasoningLevel = 'high';
+
+/**
  * Property key used in `configurationSchema`.
  *
  * The Copilot harness only forwards `configurationSchema.properties.reasoningEffort`
@@ -121,6 +136,65 @@ export function buildObjectiveSchema(currentObjective?: string): ModelConfigurat
 			},
 		},
 	};
+}
+
+/**
+ * Selector for a concrete model that advertises `reasoning_effort`.
+ *
+ * Same `reasoningEffort` key as the routing selector — the harness only renders that
+ * one — but the value is forwarded to the API as `reasoning_effort` instead of being
+ * turned into a routing objective.
+ */
+export function buildReasoningSchema(): ModelConfigurationSchema {
+	return {
+		properties: {
+			[OBJECTIVE_SCHEMA_KEY]: {
+				type: 'string',
+				title: t('thinking.title'),
+				enum: REASONING_CHOICES,
+				enumItemLabels: REASONING_CHOICES.map(choice => t(`thinking.${choice}`)),
+				enumDescriptions: REASONING_CHOICES.map(choice => t(`thinking.${choice}.desc`)),
+				default: DEFAULT_REASONING_LEVEL,
+				group: 'navigation',
+			},
+		},
+	};
+}
+
+/** Whether a model may receive `reasoning_effort`, from its entry or the catalog. */
+export function supportsReasoningEffort(model: ConfiguredModel, meta?: CatalogEntry): boolean {
+	return model.reasoningEffort || Boolean(meta && meta.reasoningEffort);
+}
+
+/**
+ * The level the user picked for a concrete reasoning model.
+ *
+ * A missing value falls back to {@link DEFAULT_REASONING_LEVEL}, so the panel's
+ * default is also what a host that sends no configuration gets. `none` is still
+ * accepted from an older session and treated as "no parameter"; any other unknown
+ * value is ignored rather than forwarded.
+ */
+export function getConfiguredReasoningEffort(options: ResponseOptionsWithConfiguration): string | undefined {
+	for (const candidate of reasoningCandidates(options)) {
+		if (typeof candidate !== 'string' || !candidate) {
+			continue;
+		}
+		if (candidate === 'none') {
+			return undefined;
+		}
+		if (REASONING_LEVELS.includes(candidate as ReasoningLevel)) {
+			return candidate;
+		}
+	}
+	return DEFAULT_REASONING_LEVEL;
+}
+
+function reasoningCandidates(options: ResponseOptionsWithConfiguration): readonly unknown[] {
+	return [
+		options.modelConfiguration?.[OBJECTIVE_SCHEMA_KEY],
+		options.modelOptions?.[OBJECTIVE_SCHEMA_KEY],
+		options.configuration?.[OBJECTIVE_SCHEMA_KEY],
+	];
 }
 
 /**
@@ -207,6 +281,7 @@ export function normalizeModel(
 		requestMaxTokens,
 		toolCalling: raw.toolCalling !== false,
 		vision: raw.vision === true,
+		reasoningEffort: raw.reasoningEffort === true,
 		inputPrice: Number(raw.inputPrice) > 0 ? Number(raw.inputPrice) : undefined,
 		outputPrice: Number(raw.outputPrice) > 0 ? Number(raw.outputPrice) : undefined,
 		...(isEmptyMetadata(metadata) ? {} : { metadata }),
@@ -380,16 +455,21 @@ export function toChatInfo(
 			toolCalling: model.toolCalling,
 			imageInput: model.vision,
 		},
-		// Only routing models choose a model per request, so objective applies to them.
-		...(isRoutingModel(model.id) && !warning
-			? {
-					configurationSchema: buildObjectiveSchema(
-						model.metadata && typeof model.metadata.objective === 'string'
-							? model.metadata.objective
-							: undefined,
-					),
-				}
-			: {}),
+		// Routing models turn the level into a routing objective; a concrete model that
+		// advertises `reasoning_effort` receives it as the API parameter instead.
+		...(warning
+			? {}
+			: isRoutingModel(model.id)
+				? {
+						configurationSchema: buildObjectiveSchema(
+							model.metadata && typeof model.metadata.objective === 'string'
+								? model.metadata.objective
+								: undefined,
+						),
+					}
+				: supportsReasoningEffort(model, meta)
+					? { configurationSchema: buildReasoningSchema() }
+					: {}),
 		...(warning || (promptPrice <= 0 && completionPrice <= 0)
 			? {}
 			: {

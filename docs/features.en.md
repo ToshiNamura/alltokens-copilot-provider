@@ -62,6 +62,23 @@ The log shows what each turn cost:
 A high `cached` share means the stable prefix is being billed at the cheaper cached
 rate; a low one usually means the system prompt changes between turns.
 
+## Thinking level for reasoning models
+
+211 of the 468 catalog models advertise `reasoning_effort`, and they get the same
+**Thinking level** selector in the model panel: **Low**, **Medium**, **High**,
+**Max**. The chosen level is forwarded as the `reasoning_effort` request parameter,
+which genuinely changes how much the model thinks — on `z-ai/glm-5.3-flash` the same
+question costs 156 completion tokens at `low` and 538 at `max`.
+
+- **High** is the default, matching what Copilot uses for its own models.
+- The capability comes from the catalog's `supported_parameters`; it is written into
+  `models.json` on the first refresh, so a model saved by an older version gains the
+  selector without being re-added.
+- A model without the capability never receives the parameter, even if a host sends
+  a level.
+- A routing model uses the same selector differently: there the level picks a
+  routing objective instead, see [routing parameters](routing.en.md).
+
 ## Streaming, thinking and tools
 
 Responses are streamed over SSE: text deltas, `reasoning_content` thinking parts,
