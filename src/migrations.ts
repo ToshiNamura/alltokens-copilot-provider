@@ -9,6 +9,7 @@ import {
 import {
 	DEFAULT_ROUTING_MODELS,
 	LEGACY_DEFAULT_MAX_OUTPUT_TOKENS,
+	ROUTING_NAME_PREFIX,
 	ROUTING_SEED_STATE_KEY,
 } from './consts';
 import { errorMessage } from './json';
@@ -71,6 +72,43 @@ export async function migrateModelsToStore(): Promise<boolean> {
 	} else {
 		logger.info(`Created ${getModelStorePath()} with ${models.length} default model(s)`);
 	}
+	return true;
+}
+
+/**
+ * Adds the brand prefix to default routing models saved by an older version.
+ *
+ * Only the old default names are rewritten: a model the user renamed already is not
+ * touched, and the migration is idempotent because the new name no longer matches.
+ */
+export async function migrateRoutingModelNames(): Promise<boolean> {
+	if (!hasModelStore()) {
+		return false;
+	}
+	const defaults = new Map<string, string>();
+	for (const model of DEFAULT_ROUTING_MODELS) {
+		if (typeof model.id === 'string' && typeof model.name === 'string') {
+			defaults.set(model.id, model.name);
+		}
+	}
+	let changed = false;
+	const models = getConfiguredModels().map(model => {
+		const defaultName = typeof model.id === 'string' ? defaults.get(model.id) : undefined;
+		if (!defaultName || typeof model.name !== 'string') {
+			return model;
+		}
+		const legacyName = defaultName.slice(ROUTING_NAME_PREFIX.length);
+		if (model.name !== legacyName) {
+			return model;
+		}
+		changed = true;
+		return { ...model, name: defaultName };
+	});
+	if (!changed) {
+		return false;
+	}
+	await updateConfiguredModels(models);
+	logger.info(`Prefixed default routing model names with "${ROUTING_NAME_PREFIX.trim()}"`);
 	return true;
 }
 

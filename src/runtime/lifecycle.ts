@@ -2,7 +2,7 @@ import vscode from 'vscode';
 import { errorMessage } from '../json';
 import { logger } from '../logger';
 import { configureModelStore } from '../modelStore';
-import { migrateLegacyOutputLimit, migrateModelsToStore, seedRoutingModels, dropModelDescriptions } from '../migrations';
+import { dropModelDescriptions, migrateLegacyOutputLimit, migrateModelsToStore, migrateRoutingModelNames, seedRoutingModels } from '../migrations';
 import { registerCommands } from './commands';
 import { registerProvider } from './provider';
 
@@ -22,7 +22,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			const seeded = await seedRoutingModels(context);
 			const trimmed = await migrateLegacyOutputLimit();
 			const cleaned = await dropModelDescriptions();
-			if (created || seeded || trimmed || cleaned) {
+			const renamed = await migrateRoutingModelNames();
+			if (created || seeded || trimmed || cleaned || renamed) {
 				provider.refresh();
 			}
 		})

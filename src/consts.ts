@@ -4,34 +4,43 @@ import type { StoredModel } from './types';
 export const VENDOR = 'alltokens';
 
 /**
+ * Brand prefix of the default routing models.
+ *
+ * The picker lists third-party models next to built-in Copilot ones, so every
+ * AllTokens-owned entry names its origin up front; catalog models already carry the
+ * provider prefix from the catalog (`OpenAI: GPT-6.3 Astra`).
+ */
+export const ROUTING_NAME_PREFIX = 'AllTokens: ';
+
+/**
  * Routing models exposed when `alltokens.models` has never been configured.
  * They pick a concrete model per request, so they also carry the objective selector.
  */
 export const DEFAULT_ROUTING_MODELS: readonly StoredModel[] = [
 	{
 		id: 'alltokens/auto',
-		name: 'Auto Router',
+		name: `${ROUTING_NAME_PREFIX}Auto Router`,
 		contextWindow: 2000000,
 		toolCalling: true,
 		vision: true,
 	},
 	{
 		id: 'alltokens/auto-code',
-		name: 'Auto Code',
+		name: `${ROUTING_NAME_PREFIX}Auto Code`,
 		contextWindow: 2000000,
 		toolCalling: true,
 		vision: true,
 	},
 	{
 		id: 'alltokens/pareto-code',
-		name: 'Pareto Code Router',
+		name: `${ROUTING_NAME_PREFIX}Pareto Code Router`,
 		contextWindow: 2000000,
 		toolCalling: true,
 		vision: false,
 	},
 	{
 		id: 'alltokens/free',
-		name: 'Free Models Router',
+		name: `${ROUTING_NAME_PREFIX}Free Models Router`,
 		contextWindow: 200000,
 		toolCalling: true,
 		vision: true,

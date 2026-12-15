@@ -116,6 +116,8 @@ const token = { isCancellationRequested: false, onCancellationRequested: () => n
 		'routing models are published by default',
 	);
 	assert.ok(infos[0].configurationSchema, 'the default Auto entry carries the objective selector');
+	assert.ok(infos.every(info => String(info.name).startsWith('AllTokens: ')),
+		'every default routing model names its origin in the picker');
 	assert.ok(fs.existsSync(path.join(storeDir, 'models.json')), 'the extension owns its model file');
 
 	// An explicit empty list stays empty.

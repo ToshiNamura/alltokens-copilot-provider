@@ -46,7 +46,7 @@ Module._load = function (request, parent, isMain) {
 	return originalLoad.call(this, request, parent, isMain);
 };
 
-const { migrateLegacyOutputLimit, migrateModelsToStore, seedRoutingModels } = require(path.join(__dirname, '..', 'out', 'migrations.js'));
+const { dropModelDescriptions, migrateLegacyOutputLimit, migrateModelsToStore, migrateRoutingModelNames, seedRoutingModels } = require(path.join(__dirname, '..', 'out', 'migrations.js'));
 const config = require(path.join(__dirname, '..', 'out', 'config.js'));
 const store = require(path.join(__dirname, '..', 'out', 'modelStore.js'));
 
@@ -120,6 +120,23 @@ const ids = () => config.getConfiguredModels().map(model => model.id);
 	store.writeModels(config.getConfiguredModels().filter(model => model.id !== 'alltokens/auto'));
 	assert.strictEqual(await seedRoutingModels(context), false);
 	assert.ok(!ids().includes('alltokens/auto'), 'removed model stays removed');
+
+	// ---- routing model names gain the brand prefix once ----
+	store.writeModels([
+		{ id: 'alltokens/auto', name: 'Auto Router', contextWindow: 2000000 },
+		{ id: 'alltokens/auto-code', name: 'Auto Code', contextWindow: 2000000 },
+		{ id: 'alltokens/free', name: 'My Free Router', contextWindow: 200000 },
+		{ id: 'openai/gpt-6.2-sol', name: 'OpenAI: GPT-6.2 Sol', contextWindow: 1050000 },
+	]);
+	assert.strictEqual(await migrateRoutingModelNames(), true, 'legacy default names are prefixed');
+	const named = config.getConfiguredModels().map(model => model.name);
+	assert.deepStrictEqual(named, [
+		'AllTokens: Auto Router',
+		'AllTokens: Auto Code',
+		'My Free Router',
+		'OpenAI: GPT-6.2 Sol',
+	], 'only the old default names change: a custom rename and catalog names stay as they are');
+	assert.strictEqual(await migrateRoutingModelNames(), false, 'the migration is idempotent');
 
 	console.log('migration.cjs: OK');
 })().catch(error => {

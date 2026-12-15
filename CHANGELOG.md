@@ -4,6 +4,17 @@ All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] - 2026-12-15
+
+### Changed
+
+- The default routing models carry the `AllTokens: ` prefix in the picker
+  (`AllTokens: Auto Router`, `AllTokens: Auto Code`, `AllTokens: Pareto Code
+  Router`, `AllTokens: Free Models Router`), so the provider's own entries are
+  distinguishable from catalog models and built-in Copilot ones at a glance.
+  Existing `models.json` entries with the old default names are renamed once on
+  activation; a custom rename and catalog names are left untouched.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
